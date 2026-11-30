@@ -122,6 +122,30 @@ class TestVyosRouteMapsModule(TestVyosModule):
         )
         self.execute_module(changed=False, commands=[])
 
+    def test_vyos_route_maps_description_escaped(self):
+        set_module_args(
+            dict(
+                config=[
+                    dict(
+                        route_map="test9",
+                        entries=[dict(sequence=1, description="it's a \\ test")],
+                    ),
+                ],
+                state="merged",
+            ),
+        )
+        commands = ["set policy route-map test9 rule 1 description 'it\\'s a \\\\ test'"]
+        self.execute_module(changed=True, commands=commands)
+
+    def test_vyos_route_maps_description_escaped_parsed(self):
+        running_config = "set policy route-map test9 rule 1 description 'it\\'s a \\\\ test'"
+        set_module_args(dict(running_config=running_config, state="parsed"))
+        result = self.execute_module(changed=False)
+        self.assertEqual(
+            result["parsed"][0]["entries"][0]["description"],
+            "it's a \\ test",
+        )
+
     def test_route_maps_merged(self):
         set_module_args(
             dict(

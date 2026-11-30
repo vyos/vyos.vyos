@@ -100,7 +100,7 @@ class Route_mapsTemplate14(NetworkTemplate):
                 ^set\spolicy\sroute-map\s(?P<route_map>\S+)\srule\s(?P<sequence>\d+)\sdescription\s(?P<description>.+?)\s*$""",
                 re.VERBOSE,
             ),
-            "setval": "policy route-map {{route_map}} rule {{sequence}} description '{{description}}'",
+            "setval": "policy route-map {{route_map}} rule {{sequence}} description '{{ description | replace('\\\\', '\\\\\\\\') | replace(\"'\", \"\\\\'\") }}'",
             "result": {
                 "route_maps": {
                     "{{ route_map }}": {
