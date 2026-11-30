@@ -64,7 +64,7 @@ class Static_routesFacts(object):
         r_v4 = []
         r_v6 = []
         af = []
-        static_routes = findall(r"set protocols static route(6)? (\S+)", data, M)
+        static_routes = findall(r"set protocols static (?:interface-)?route(6)? (\S+)", data, M)
         if static_routes:
             for route in set(static_routes):
                 route_regex = r" %s .+$" % route[1]
@@ -146,7 +146,8 @@ class Static_routesFacts(object):
             hops = {}
             for line in conf.splitlines():
                 match = search(
-                    r"\s(next-hop-interface|next-hop|interface) '?([^'\s]+)'?(.*)$", line
+                    r"\s(next-hop-interface|next-hop|interface) '?([^'\s]+)'?(.*)$",
+                    line,
                 )
                 if not match:
                     continue
