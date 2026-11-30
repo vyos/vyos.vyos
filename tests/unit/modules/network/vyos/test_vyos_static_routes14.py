@@ -295,6 +295,40 @@ class TestVyosStaticRoutesModule14(TestVyosModule):
             dict(forward_router_address="192.0.2.1", admin_distance=10),
         ]
 
+    def test_vyos_static_routes_gathered_interface_next_hops(self):
+        set_module_args(dict(state="gathered"))
+        result = self.execute_module(
+            changed=False,
+            filename="vyos_static_routes_interface_config.cfg",
+        )
+        self.assertEqual(result["gathered"], self._interface_route(self._interface_hops()))
+
+    def test_vyos_static_routes_rendered_interface_next_hops(self):
+        set_module_args(
+            dict(
+                config=self._interface_route(
+                    [
+                        dict(interface="eth3", admin_distance=30),
+                        dict(interface="eth4", enabled=False),
+                    ],
+                ),
+                state="rendered",
+            ),
+        )
+        result = self.execute_module(changed=False)
+        self.assertEqual(
+            sorted(result["rendered"]),
+            sorted(
+                [
+                    "set protocols static route 10.0.0.0/8",
+                    "set protocols static route 10.0.0.0/8 interface 'eth3'",
+                    "set protocols static route 10.0.0.0/8 interface eth3 distance '30'",
+                    "set protocols static route 10.0.0.0/8 interface 'eth4'",
+                    "set protocols static route 10.0.0.0/8 interface eth4 'disable'",
+                ],
+            ),
+        )
+
     def test_vyos_static_routes_parsed_interface_next_hops(self):
         set_module_args(
             dict(
