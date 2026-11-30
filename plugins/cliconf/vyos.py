@@ -58,6 +58,17 @@ from ansible_collections.ansible.netcommon.plugins.module_utils.network.common.u
 from ansible_collections.vyos.vyos.plugins.cliconf_utils.vyosconf import VyosConf
 
 
+_CONFIG_WORD_RE = re.compile(r"""'((?:[^'\\]|\\.)*)'|"((?:[^"\\]|\\.)*)"|(\S+)""")
+
+
+def _config_words(line):
+    """Split a config line into words, so quotes delimit a value rather than becoming part of it."""
+    words = []
+    for single, double, bare in _CONFIG_WORD_RE.findall(line):
+        words.append(bare or re.sub(r"\\(.)", r"\1", single or double))
+    return tuple(words)
+
+
 class Cliconf(CliconfBase):
     __rpc__ = CliconfBase.__rpc__ + [
         "commit",
@@ -336,29 +347,32 @@ class Cliconf(CliconfBase):
             return diff
 
         # running config quotes values with single quotes, candidates may use either
-        running_commands = [str(c).replace("'", "").replace('"', "") for c in running.splitlines()]
+        running_words = [_config_words(str(c)) for c in running.splitlines()]
+        running_commands = [" ".join(words) for words in running_words]
 
         updates = list()
         visited = set()
 
         for line in candidate_commands:
-            item = str(line).replace("'", "").replace('"', "")
+            words = _config_words(str(line))
+            item = " ".join(words)
 
-            if not item.startswith("set") and not item.startswith("delete"):
+            if not words or words[0] not in ("set", "delete"):
                 raise ValueError("line must start with either `set` or `delete`")
 
-            elif item.startswith("set") and item not in running_commands:
+            elif words[0] == "set" and item not in running_commands:
                 updates.append(line)
 
-            elif item.startswith("delete"):
+            elif words[0] == "delete":
 
-                if not running_commands:
+                if not running_words:
                     updates.append(line)
                 else:
-                    item = re.sub(r"delete", "set", item)
+                    # match whole words, so a quoted value 'foo-' does not match 'foo- bar'
+                    words = ("set",) + words[1:]
 
-                    for entry in running_commands:
-                        if re.match(rf"^{re.escape(item)}(\s|$)", entry) and line not in visited:
+                    for entry in running_words:
+                        if entry[: len(words)] == words and line not in visited:
                             updates.append(line)
                             visited.add(line)
 

@@ -522,6 +522,18 @@ class TestVyosConfigModule(TestVyosModule):
             ["delete interfaces ethernet eth1 address '6.7.8.9/24'"],
         )
 
+    def test_vyos_config_match_line_delete_does_not_match_quoted_value_prefix(self):
+        running = "set interfaces ethernet eth0 description 'foo- bar'"
+        candidate = "delete interfaces ethernet eth0 description 'foo-'"
+        diff = self.cliconf_obj.get_diff(candidate, running)
+        self.assertEqual(diff["config_diff"], [])
+
+    def test_vyos_config_match_line_keeps_double_quote_inside_value(self):
+        running = "set interfaces ethernet eth0 description 'ab'"
+        candidate = "set interfaces ethernet eth0 description 'a\"b'"
+        diff = self.cliconf_obj.get_diff(candidate, running)
+        self.assertEqual(diff["config_diff"], [candidate])
+
     def test_vyos_config_match_line_ignores_comment_and_blank_lines(self):
         """
         A src/lines candidate containing comment or blank lines must not
