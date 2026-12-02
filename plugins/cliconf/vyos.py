@@ -58,14 +58,20 @@ from ansible_collections.ansible.netcommon.plugins.module_utils.network.common.u
 from ansible_collections.vyos.vyos.plugins.cliconf_utils.vyosconf import VyosConf
 
 
-_CONFIG_WORD_RE = re.compile(r"""'((?:[^'\\]|\\.)*)'|"((?:[^"\\]|\\.)*)"|(\S+)""")
+_CONFIG_WORD_RE = re.compile(r"""'([^']*)'|"((?:[^"\\]|\\.)*)"|(\S+)""")
 
 
 def _config_words(line):
     """Split a config line into words, so quotes delimit a value rather than becoming part of it."""
     words = []
-    for single, double, bare in _CONFIG_WORD_RE.findall(line):
-        words.append(bare or re.sub(r"\\(.)", r"\1", single or double))
+    for match in _CONFIG_WORD_RE.finditer(line):
+        single, double, bare = match.groups()
+        if single is not None:
+            words.append(single)
+        elif double is not None:
+            words.append(re.sub(r'\\(["\\])', r"\1", double))
+        else:
+            words.append(bare)
     return tuple(words)
 
 
@@ -348,7 +354,7 @@ class Cliconf(CliconfBase):
 
         # running config quotes values with single quotes, candidates may use either
         running_words = [_config_words(str(c)) for c in running.splitlines()]
-        running_commands = [" ".join(words) for words in running_words]
+        running_commands = {" ".join(words) for words in running_words}
 
         updates = list()
         visited = set()

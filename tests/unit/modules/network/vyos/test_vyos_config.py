@@ -534,6 +534,18 @@ class TestVyosConfigModule(TestVyosModule):
         diff = self.cliconf_obj.get_diff(candidate, running)
         self.assertEqual(diff["config_diff"], [candidate])
 
+    def test_vyos_config_match_line_keeps_backslash_in_single_quotes(self):
+        running = r"set interfaces ethernet eth0 description 'fo\o'"
+        candidate = "set interfaces ethernet eth0 description 'foo'"
+        diff = self.cliconf_obj.get_diff(candidate, running)
+        self.assertEqual(diff["config_diff"], [candidate])
+
+    def test_vyos_config_match_line_matches_escaped_backslash_in_double_quotes(self):
+        running = r"set interfaces ethernet eth0 description 'fo\o'"
+        candidate = r'set interfaces ethernet eth0 description "fo\\o"'
+        diff = self.cliconf_obj.get_diff(candidate, running)
+        self.assertEqual(diff["config_diff"], [])
+
     def test_vyos_config_match_line_ignores_comment_and_blank_lines(self):
         """
         A src/lines candidate containing comment or blank lines must not
