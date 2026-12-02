@@ -75,7 +75,7 @@ class TestVyosStaticRoutesModule(TestVyosModule):
 
     def load_fixtures(self, commands=None, filename=None):
         def load_from_file(*args, **kwargs):
-            return load_fixture("vyos_static_routes_config.cfg")
+            return load_fixture(filename or "vyos_static_routes_config.cfg")
 
         self.execute_show_command.side_effect = load_from_file
 
@@ -277,3 +277,152 @@ class TestVyosStaticRoutesModule(TestVyosModule):
         )
         commands = ["delete protocols static route"]
         self.execute_module(changed=True, commands=commands)
+
+    def test_vyos_static_routes_merged_interface_next_hops(self):
+        set_module_args(
+            dict(
+                config=[
+                    dict(
+                        address_families=[
+                            dict(
+                                afi="ipv4",
+                                routes=[
+                                    dict(
+                                        dest="10.0.0.0/8",
+                                        next_hops=[
+                                            dict(interface="eth3", admin_distance=30),
+                                            dict(interface="eth4", enabled=False),
+                                        ],
+                                    ),
+                                ],
+                            ),
+                        ],
+                    ),
+                ],
+                state="merged",
+            ),
+        )
+        commands = [
+            "set protocols static route 10.0.0.0/8",
+            "set protocols static interface-route 10.0.0.0/8 next-hop-interface 'eth3'",
+            "set protocols static interface-route 10.0.0.0/8 next-hop-interface eth3 distance '30'",
+            "set protocols static interface-route 10.0.0.0/8 next-hop-interface 'eth4'",
+            "set protocols static interface-route 10.0.0.0/8 next-hop-interface eth4 'disable'",
+        ]
+        self.execute_module(changed=True, commands=commands)
+
+    def _legacy_interface_route(self, next_hops):
+        return [
+            dict(
+                address_families=[
+                    dict(afi="ipv4", routes=[dict(dest="10.0.0.0/8", next_hops=next_hops)]),
+                ],
+            ),
+        ]
+
+    def test_vyos_static_routes_rendered_interface_next_hops(self):
+        set_module_args(
+            dict(
+                config=self._legacy_interface_route(
+                    [
+                        dict(interface="eth3", admin_distance=30),
+                        dict(interface="eth4", enabled=False),
+                    ],
+                ),
+                state="rendered",
+            ),
+        )
+        result = self.execute_module(changed=False)
+        self.assertEqual(
+            sorted(result["rendered"]),
+            sorted(
+                [
+                    "set protocols static route 10.0.0.0/8",
+                    "set protocols static interface-route 10.0.0.0/8 next-hop-interface 'eth3'",
+                    "set protocols static interface-route 10.0.0.0/8 next-hop-interface eth3 distance '30'",
+                    "set protocols static interface-route 10.0.0.0/8 next-hop-interface 'eth4'",
+                    "set protocols static interface-route 10.0.0.0/8 next-hop-interface eth4 'disable'",
+                ],
+            ),
+        )
+
+    def test_vyos_static_routes_parsed_legacy_interface_next_hops(self):
+        set_module_args(
+            dict(
+                running_config=load_fixture("vyos_static_routes_legacy_interface_config.cfg"),
+                state="parsed",
+            ),
+        )
+        result = self.execute_module(changed=False)
+        self.assertEqual(
+            result["parsed"],
+            self._legacy_interface_route(
+                [
+                    dict(interface="eth0", admin_distance=20),
+                    dict(interface="eth1", enabled=False),
+                ],
+            ),
+        )
+
+    def test_vyos_static_routes_merged_legacy_interface_next_hops_idempotent(self):
+        set_module_args(
+            dict(
+                config=self._legacy_interface_route(
+                    [
+                        dict(interface="eth0", admin_distance=20),
+                        dict(interface="eth1", enabled=False),
+                    ],
+                ),
+                state="merged",
+            ),
+        )
+        self.execute_module(
+            changed=False,
+            commands=[],
+            filename="vyos_static_routes_legacy_interface_config.cfg",
+        )
+
+    def test_vyos_static_routes_deleted_legacy_interface_afi(self):
+        set_module_args(
+            dict(
+                config=[dict(address_families=[dict(afi="ipv4")])],
+                state="deleted",
+            ),
+        )
+        self.execute_module(
+            changed=True,
+            commands=["delete protocols static interface-route"],
+            filename="vyos_static_routes_legacy_interface_config.cfg",
+        )
+
+    def test_vyos_static_routes_overridden_legacy_interface_omitted_dest(self):
+        set_module_args(
+            dict(
+                config=[
+                    dict(
+                        address_families=[
+                            dict(
+                                afi="ipv4",
+                                routes=[
+                                    dict(
+                                        dest="192.0.2.48/28",
+                                        next_hops=[dict(forward_router_address="192.0.2.9")],
+                                    ),
+                                ],
+                            ),
+                        ],
+                    ),
+                ],
+                state="overridden",
+            ),
+        )
+        commands = [
+            "delete protocols static interface-route 10.0.0.0/8",
+            "set protocols static route 192.0.2.48/28",
+            "set protocols static route 192.0.2.48/28 next-hop '192.0.2.9'",
+        ]
+        self.execute_module(
+            changed=True,
+            commands=commands,
+            filename="vyos_static_routes_legacy_interface_config.cfg",
+        )
