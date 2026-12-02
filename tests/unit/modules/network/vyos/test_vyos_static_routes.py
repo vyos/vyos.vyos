@@ -381,3 +381,48 @@ class TestVyosStaticRoutesModule(TestVyosModule):
             commands=[],
             filename="vyos_static_routes_legacy_interface_config.cfg",
         )
+
+    def test_vyos_static_routes_deleted_legacy_interface_afi(self):
+        set_module_args(
+            dict(
+                config=[dict(address_families=[dict(afi="ipv4")])],
+                state="deleted",
+            ),
+        )
+        self.execute_module(
+            changed=True,
+            commands=["delete protocols static interface-route"],
+            filename="vyos_static_routes_legacy_interface_config.cfg",
+        )
+
+    def test_vyos_static_routes_overridden_legacy_interface_omitted_dest(self):
+        set_module_args(
+            dict(
+                config=[
+                    dict(
+                        address_families=[
+                            dict(
+                                afi="ipv4",
+                                routes=[
+                                    dict(
+                                        dest="192.0.2.48/28",
+                                        next_hops=[dict(forward_router_address="192.0.2.9")],
+                                    ),
+                                ],
+                            ),
+                        ],
+                    ),
+                ],
+                state="overridden",
+            ),
+        )
+        commands = [
+            "delete protocols static interface-route 10.0.0.0/8",
+            "set protocols static route 192.0.2.48/28",
+            "set protocols static route 192.0.2.48/28 next-hop '192.0.2.9'",
+        ]
+        self.execute_module(
+            changed=True,
+            commands=commands,
+            filename="vyos_static_routes_legacy_interface_config.cfg",
+        )
