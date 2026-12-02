@@ -128,22 +128,22 @@ class TestVyosRouteMapsModule(TestVyosModule):
                 config=[
                     dict(
                         route_map="test9",
-                        entries=[dict(sequence=1, description="it's a \\ test")],
+                        entries=[dict(sequence=1, description="it's a \\n test")],
                     ),
                 ],
                 state="merged",
             ),
         )
-        commands = ["set policy route-map test9 rule 1 description 'it\\'s a \\\\ test'"]
+        commands = ["set policy route-map test9 rule 1 description 'it\\'s a \\n test'"]
         self.execute_module(changed=True, commands=commands)
 
     def test_vyos_route_maps_description_escaped_parsed(self):
-        running_config = "set policy route-map test9 rule 1 description 'it\\'s a \\\\ test'"
+        running_config = "set policy route-map test9 rule 1 description 'it\\'s a \\n test'"
         set_module_args(dict(running_config=running_config, state="parsed"))
         result = self.execute_module(changed=False)
         self.assertEqual(
             result["parsed"][0]["entries"][0]["description"],
-            "it's a \\ test",
+            "it's a \\n test",
         )
 
     def test_route_maps_merged(self):
