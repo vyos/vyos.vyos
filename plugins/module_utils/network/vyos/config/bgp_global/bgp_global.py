@@ -45,7 +45,7 @@ class Bgp_global(ResourceModule):
     The vyos_bgp_global config class
     """
 
-    def __init__(self, module):
+    def __init__(self, module, vrf=None):
         super(Bgp_global, self).__init__(
             empty_fact_val={},
             facts_module=Facts(module),
@@ -54,6 +54,8 @@ class Bgp_global(ResourceModule):
             tmplt=Bgp_globalTemplate(),
         )
         self.parsers = []
+        # the VRF whose BGP instance this is (vyos_vrf), None for the global instance
+        self.vrf = vrf
 
     def _validate_template(self):
         version = get_os_version(self._module)
@@ -78,11 +80,6 @@ class Bgp_global(ResourceModule):
         :rtype: A dictionary
         :returns: The result from module execution
         """
-        version = get_os_version(self._module)
-        if LooseVersion(version) >= LooseVersion("1.4"):
-            self._asn_mod = ""
-        else:
-            self._asn_mod = " " + str(self.have.get("as_number"))
         self._validate_template()
         if self.state not in ["parsed", "gathered"]:
             self.generate_commands()
@@ -95,6 +92,11 @@ class Bgp_global(ResourceModule):
         """
         wantd = {}
         haved = {}
+        # set here, not in execute_module: vyos_vrf calls generate_commands directly
+        if LooseVersion(get_os_version(self._module)) >= LooseVersion("1.4"):
+            self._asn_mod = ""
+        else:
+            self._asn_mod = " " + str(self.have.get("as_number"))
 
         # remote_as is an AS number or "external"/"internal"; numbers are compared as int
         for neighbor in self.want.get("neighbor", []):
@@ -237,6 +239,7 @@ class Bgp_global(ResourceModule):
             "neighbor.override_capability",
             "neighbor.passive",
             "neighbor.password",
+            "neighbor.peer_group",
             "neighbor.peer_group_name",
             "neighbor.port",
             "neighbor.prefix_list",
@@ -257,56 +260,73 @@ class Bgp_global(ResourceModule):
 
         wneigh = want.pop("neighbor", {})
         hneigh = have.pop("neighbor", {})
-        peer_groups = [n for d in (wneigh, hneigh) for n, e in d.items() if e.get("peer_group")]
-        first = len(self.commands)
-        self._compare_neigh_lists(wneigh, hneigh)
-
-        for name, entry in wneigh.items():
+        # neighbors and peer groups are keyed by (peer_group, name): see _bgp_global_list_to_dict
+        for key, entry in wneigh.items():
+            first = len(self.commands)
+            hentry = hneigh.get(key, {})
             for k, v in entry.items():
                 if k == "address":
                     continue
-                if hneigh.get(name):
-                    h = {"address": name, k: hneigh[name].pop(k, {})}
+                # the bare "peer-group <name>" node only for a group without other settings
+                if k == "peer_group" and len(entry) > 2:
+                    hentry.pop(k, None)
+                    continue
+                if hentry:
+                    h = {"address": key[1], k: hentry.pop(k, {})}
                 else:
                     h = {}
                 self.compare(
                     parsers=parsers,
                     want={
                         "as_number": want["as_number"],
-                        "neighbor": {"address": name, k: v},
+                        "neighbor": {"address": key[1], k: v},
                     },
                     have={"as_number": want["as_number"], "neighbor": h},
                 )
-        for name, entry in hneigh.items():
-            if name not in wneigh.keys():
-                if self._check_af(name):
-                    msg = "Use the _bgp_address_family module to delete the address_family under neighbor {0}, before replacing/deleting the neighbor.".format(
-                        name,
-                    )
+            self._rename_peer_group(key, first)
+        for key, entry in hneigh.items():
+            first = len(self.commands)
+            if key not in wneigh:
+                if self._check_af(key):
+                    if key[0]:
+                        # vyos_bgp_address_family only manages neighbor address families
+                        msg = (
+                            "Remove the address-family settings of peer-group {0} with "
+                            "vyos_config before replacing/deleting the peer group: "
+                            "vyos_bgp_address_family does not manage peer groups.".format(key[1])
+                        )
+                    else:
+                        msg = "Use the _bgp_address_family module to delete the address_family under neighbor {0}, before replacing/deleting the neighbor.".format(
+                            key[1],
+                        )
                     self._module.fail_json(msg=msg)
-                else:
-                    self.commands.append(
-                        "delete protocols bgp" + self._asn_mod + " neighbor " + name,
+                self.commands.append(
+                    "delete protocols bgp" + self._asn_mod + " neighbor " + key[1],
+                )
+            else:
+                for k, v in entry.items():
+                    if k == "peer_group":  # the group itself, not one of its settings
+                        continue
+                    self.compare(
+                        parsers=parsers,
+                        want={},
+                        have={
+                            "as_number": have["as_number"],
+                            "neighbor": {"address": key[1], k: v},
+                        },
                     )
-                    continue
-            for k, v in entry.items():
-                self.compare(
-                    parsers=parsers,
-                    want={},
-                    have={
-                        "as_number": have["as_number"],
-                        "neighbor": {"address": name, k: v},
-                    },
-                )
-        # peer-group definitions are compared like neighbors, then renamed
-        for i, cmd in enumerate(self.commands[first:], first):
-            for name in peer_groups:
-                cmd = re.sub(
-                    r"^(\S+ protocols bgp )neighbor " + re.escape(name) + r"(?= |$)",
-                    r"\1peer-group " + name,
-                    cmd,
-                )
-            self.commands[i] = cmd
+            self._rename_peer_group(key, first)
+
+    def _rename_peer_group(self, key, first):
+        """Peer-group definitions are compared with the neighbor parsers: rename the
+        commands generated for one, from index first on."""
+        is_peer_group, name = key
+        if not is_peer_group:
+            return
+        neighbor = re.compile(r"^(\S+ protocols bgp )neighbor " + re.escape(name) + r"(?= |$)")
+        self.commands[first:] = [
+            neighbor.sub(r"\1peer-group " + name, cmd) for cmd in self.commands[first:]
+        ]
 
     def _compare_bgp_params(self, want, have):
         parsers = [
@@ -419,28 +439,14 @@ class Bgp_global(ResourceModule):
                     },
                 )
 
-    def _compare_neigh_lists(self, want, have):
-        for attrib in [
-            "distribute_list",
-            "filter_list",
-            "prefix_list",
-            "route_map",
-        ]:
-            wdict = want.pop(attrib, {})
-            hdict = have.pop(attrib, {})
-            for key, entry in wdict.items():
-                if entry != hdict.pop(key, {}):
-                    self.addcmd(entry, "neighbor.{0}".format(attrib), False)
-            # remove remaining items in have for replaced
-            for entry in hdict.values():
-                self.addcmd(entry, "neighbor.{0}".format(attrib), True)
-
     def _bgp_global_list_to_dict(self, entry):
         for name, proc in entry.items():
             if "neighbor" in proc:
                 neigh_dict = {}
                 for entry in proc.get("neighbor", []):
-                    neigh_dict.update({entry["address"]: entry})
+                    # a peer group and a neighbor may have the same name
+                    key = (bool(entry.get("peer_group")), entry["address"])
+                    neigh_dict.update({key: entry})
                 proc["neighbor"] = neigh_dict
 
             if "network" in proc:
@@ -467,18 +473,23 @@ class Bgp_global(ResourceModule):
                 "set protocols bgp " + "system-as" + " " + str(want.get("as_number")),
             )
 
-    def _check_af(self, neighbor):
+    def _check_af(self, key):
         if not self._connection:
             return False
+        is_peer_group, name = key
+        scope = "vrf name {0} ".format(self.vrf) if self.vrf else ""
         af_line = re.compile(
-            r"^set protocols bgp (?:\d+ )?(?:neighbor|peer-group) "
-            + re.escape(neighbor)
+            r"^set "
+            + re.escape(scope)
+            + r"protocols bgp (?:\d+ )?"
+            + ("peer-group " if is_peer_group else "neighbor ")
+            + re.escape(name)
             + r" address-family\b",
         )
         return any(af_line.match(line) for line in self._get_config(self._connection).splitlines())
 
     def _get_config(self, connection):
-        return connection.get('show configuration commands | match "set protocols bgp"')
+        return connection.get('show configuration commands | match "protocols bgp"')
 
     def _remote_as(self, address, value):
         if str(value) in ("external", "internal"):

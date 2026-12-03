@@ -687,3 +687,82 @@ class TestVyosVrfModule(TestVyosModule):
             "delete vrf",
         ]
         self.execute_module(changed=True, commands=commands)
+
+    def _bgp_global_patches(self, running_config=""):
+        """Device config seen by the address-family check of the VRF's BGP instance."""
+        patch(
+            "ansible_collections.vyos.vyos.plugins.module_utils.network.vyos.config.bgp_global."
+            "bgp_global.Bgp_global._get_config",
+            return_value=running_config,
+        ).start()
+
+    def test_vrf_bgp_neighbor_removed(self):
+        self._bgp_global_patches()
+        set_module_args(
+            dict(
+                config=dict(
+                    instances=[
+                        dict(
+                            name="vrf-red",
+                            protocols=dict(
+                                bgp=dict(
+                                    as_number=65000,
+                                    neighbor=[dict(address="192.0.2.1", remote_as=65002)],
+                                ),
+                            ),
+                        ),
+                    ],
+                ),
+                state="replaced",
+            ),
+        )
+        result = self.execute_module(changed=True)
+        self.assertIn("delete vrf name vrf-red protocols bgp neighbor 1.1.1.3", result["commands"])
+
+    def test_vrf_bgp_neighbor_removed_global_af(self):
+        # address-family settings of the global neighbor 1.1.1.3 do not block vrf-red's 1.1.1.3
+        self._bgp_global_patches(load_fixture("vyos_vrf_bgp_af_config.cfg"))
+        set_module_args(
+            dict(
+                config=dict(
+                    instances=[
+                        dict(
+                            name="vrf-red",
+                            protocols=dict(
+                                bgp=dict(
+                                    as_number=65000,
+                                    neighbor=[dict(address="192.0.2.1", remote_as=65002)],
+                                ),
+                            ),
+                        ),
+                    ],
+                ),
+                state="replaced",
+            ),
+        )
+        result = self.execute_module(changed=True)
+        self.assertIn("delete vrf name vrf-red protocols bgp neighbor 1.1.1.3", result["commands"])
+
+    def test_vrf_bgp_neighbor_removed_vrf_af(self):
+        # vrf-red's 192.0.2.1 has address-family settings
+        self._bgp_global_patches(load_fixture("vyos_vrf_bgp_af_config.cfg"))
+        set_module_args(
+            dict(
+                config=dict(
+                    instances=[
+                        dict(
+                            name="vrf-red",
+                            protocols=dict(
+                                bgp=dict(
+                                    as_number=65000,
+                                    neighbor=[dict(address="1.1.1.3", remote_as=400, passive=True)],
+                                ),
+                            ),
+                        ),
+                    ],
+                ),
+                state="replaced",
+            ),
+        )
+        result = self.execute_module(failed=True)
+        self.assertIn("address_family under neighbor 192.0.2.1", result["msg"])

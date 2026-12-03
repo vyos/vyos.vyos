@@ -66,7 +66,6 @@
 
         - assert:
             that:
-              - result.msg == 'Use the _bgp_address_family module to delete the address_family under neighbor RR-CLIENTS, before replacing/deleting the neighbor.'
-
+              - "result.msg == 'Remove the address-family settings of peer-group RR-CLIENTS with vyos_config before replacing/deleting the peer group: vyos_bgp_address_family does not manage peer groups.'"
   always:
     - include_tasks: _remove_config.yaml

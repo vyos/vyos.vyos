@@ -61,29 +61,42 @@ class Bgp_globalFacts(object):
         if not data:
             data = self.get_device_data(connection)
 
+        group_lines = []
         peer_groups = set()
         for resource in data.splitlines():
-            if "address-family" not in resource:
-                line = re.sub("'", "", resource)
-                # parse peer-group definitions with the neighbor parsers
-                match = re.match(r"^set protocols bgp peer-group (\S+)(.*)$", line)
-                if match:
-                    peer_groups.add(match.group(1))
-                    line = "set protocols bgp neighbor " + "".join(match.groups())
+            line = re.sub("'", "", resource)
+            match = re.match(r"^set protocols bgp peer-group (\S+)(.*)$", line)
+            if match:
+                # every peer group, also one with only address-family settings or none
+                peer_groups.add(match.group(1))
+            if "address-family" in line:
+                continue
+            if match:
+                # parse peer-group definitions with the neighbor parsers, apart from the
+                # neighbors: a peer group and a neighbor may have the same name
+                group_lines.append("set protocols bgp neighbor " + "".join(match.groups()))
+            else:
                 config_lines.append(line)
 
         if LooseVersion(get_os_version(self._module)) >= LooseVersion("1.4"):
-            bgp_global_parser = Bgp_globalTemplate14(lines=config_lines, module=self._module)
+            template = Bgp_globalTemplate14
         else:
-            bgp_global_parser = Bgp_globalTemplate(lines=config_lines, module=self._module)
-
+            template = Bgp_globalTemplate
+        bgp_global_parser = template(lines=config_lines, module=self._module)
         objs = bgp_global_parser.parse()
 
-        if "neighbor" in objs:
-            for name in peer_groups & set(objs["neighbor"]):
-                objs["neighbor"][name]["peer_group"] = True
-            objs["neighbor"] = list(objs["neighbor"].values())
-            objs["neighbor"] = sorted(objs["neighbor"], key=lambda k: k["address"])
+        groups = template(lines=group_lines, module=self._module).parse().get("neighbor", {})
+        for name in peer_groups:
+            # a group without global settings gets an entry of its own
+            groups.setdefault(name, {"address": name})["peer_group"] = True
+        neighbors = list(objs.get("neighbor", {}).values()) + list(groups.values())
+
+        if neighbors:
+            objs["neighbor"] = sorted(
+                neighbors,
+                key=lambda k: (k["address"], bool(k.get("peer_group"))),
+            )
+
         if "network" in objs:
             objs["network"] = sorted(objs["network"], key=lambda k: k["address"])
         if "aggregate_address" in objs:

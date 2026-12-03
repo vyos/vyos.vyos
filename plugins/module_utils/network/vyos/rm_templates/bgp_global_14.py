@@ -758,6 +758,27 @@ class Bgp_globalTemplate14(NetworkTemplate):
             },
         },
         {
+            "name": "neighbor.peer_group",
+            "getval": re.compile(
+                r"""
+                ^set
+                \s+protocols
+                \s+bgp
+                \s+neighbor
+                \s+(?P<address>\S+)\s*$""",
+                re.VERBOSE,
+            ),
+            "setval": "protocols bgp neighbor {{ neighbor.address }}",
+            "compval": "neighbor.peer_group",
+            "result": {
+                "neighbor": {
+                    "{{ address }}": {
+                        "address": "{{ address }}",
+                    },
+                },
+            },
+        },
+        {
             "name": "neighbor.passive",
             "getval": re.compile(
                 r"""

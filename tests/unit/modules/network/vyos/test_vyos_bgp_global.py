@@ -490,7 +490,7 @@ class TestVyosBgpglobalModule(TestVyosModule):
     def test_vyos_bgp_global_bestpath_multipath_relax_parsed(self):
         set_module_args(
             dict(
-                running_config="set protocols bgp 65536 parameters bestpath as-path multipath-relax",
+                running_config=load_fixture("vyos_bgp_global_parsed_multipath_relax_config.cfg"),
                 state="parsed",
             ),
         )
@@ -502,7 +502,7 @@ class TestVyosBgpglobalModule(TestVyosModule):
     def test_vyos_bgp_global_remote_as_external_parsed(self):
         set_module_args(
             dict(
-                running_config="set protocols bgp 65536 neighbor 192.0.2.1 remote-as external",
+                running_config=load_fixture("vyos_bgp_global_parsed_remote_as_config.cfg"),
                 state="parsed",
             ),
         )
@@ -514,7 +514,7 @@ class TestVyosBgpglobalModule(TestVyosModule):
     def test_vyos_bgp_global_interface_v6only_parsed(self):
         set_module_args(
             dict(
-                running_config="set protocols bgp 65536 neighbor eth1 interface v6only remote-as external",
+                running_config=load_fixture("vyos_bgp_global_parsed_v6only_config.cfg"),
                 state="parsed",
             ),
         )
