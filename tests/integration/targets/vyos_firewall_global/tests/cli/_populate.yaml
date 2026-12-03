@@ -4,6 +4,13 @@
 - name: ensure facts
   include_tasks: _get_version.yaml
 
+- name: Setup zone VRF prerequisites
+  vyos.vyos.vyos_config:
+    lines: "{{ zone_vrf_prereq_commands }}"
+  vars:
+    ansible_connection: ansible.netcommon.network_cli
+  when: zone_vrf_prereq_commands is defined
+
 - name: Setup {{ vyos_version }}
   vyos.vyos.vyos_config:
     lines: "{{ populate_commands }}"
