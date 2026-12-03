@@ -296,8 +296,9 @@ class Bgp_global(ResourceModule):
                             "vyos_bgp_address_family does not manage peer groups.".format(key[1])
                         )
                     else:
-                        msg = "Use the _bgp_address_family module to delete the address_family under neighbor {0}, before replacing/deleting the neighbor.".format(
-                            key[1],
+                        msg = (
+                            "Use the _bgp_address_family module to delete the address_family under neighbor {0}, "
+                            "before replacing/deleting the neighbor.".format(key[1])
                         )
                     self._module.fail_json(msg=msg)
                 self.commands.append(
