@@ -417,12 +417,14 @@ class Firewall_globalFacts(object):
 
         KEY_MAP = {
             "interface": "interfaces",
+            "vrf": "vrfs",
             "intra-zone-filtering": "intra-zone-filtering",
             "from": "sources",
         }
 
         LIST_ATTRS = {
             "interfaces",
+            "vrfs",
             "intra_zone_filtering",
             "sources",
         }
@@ -445,14 +447,18 @@ class Firewall_globalFacts(object):
             else:
                 value = value.strip("'")
 
-            # VyOS 1.5.0 GA wraps 'interface' under a new 'member' node:
-            # "set firewall zone <name> member interface <ifname>". Unwrap
-            # it here so it lands in the same 'interfaces' list as the
-            # pre-1.5.0 bare "interface <ifname>" form. No version check
-            # needed -- 1.4.x/1.5-rolling configs never emit 'member'.
-            if raw_attr == "member" and isinstance(value, str) and value.startswith("interface "):
-                raw_attr = "interface"
-                value = value.split(None, 1)[1].strip("'")
+            # VyOS 1.5.0 GA wraps zone members under a 'member' node:
+            # "set firewall zone <name> member interface <ifname>" and
+            # "set firewall zone <name> member vrf <vrf>" (T9756). Unwrap
+            # them here so they land in the 'interfaces' and 'vrfs' lists.
+            # 'interfaces' also takes the pre-1.5.0 bare
+            # "interface <ifname>" form. No version check needed --
+            # 1.4.x/1.5-rolling configs never emit 'member'.
+            if raw_attr == "member" and isinstance(value, str):
+                kind, _sep, member = value.partition(" ")
+                if kind in ("interface", "vrf"):
+                    raw_attr = kind
+                    value = member.strip("'")
 
             zone = cfg_dict.setdefault(zone_name, {"name": zone_name})
 

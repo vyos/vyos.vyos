@@ -130,3 +130,100 @@ class TestVyosFirewallRulesModule15(TestVyosModule):
         self.assertNotIn("TESTRULESET-V4", str(facts))
         self.assertNotIn("TESTRULESET-V6-LEGACY", str(facts))
         self.assertNotIn("TESTRULESET-V6-1_4PLUS", str(facts))
+
+    def test_vyos_firewall_global_set_03_gathered_member_vrf_parsed(self):
+        # T9756: a zone with a VRF member ("member vrf <name>") must parse
+        # into 'vrfs' instead of leaking a bogus 'member' key that fails
+        # argspec validation on every run.
+        set_module_args(dict(state="gathered"))
+        result = self.execute_module(changed=False)
+        zone = next(z for z in result["gathered"]["zone"] if z["name"] == "ZONE-15-EXISTING")
+        self.assertEqual(zone["interfaces"], ["eth2"])
+        self.assertEqual(zone["vrfs"], ["vrf_evpn1"])
+        self.assertNotIn("member", zone)
+
+    def test_vyos_firewall_global_set_04_merged_untouched_vrf_zone(self):
+        # T9756: a merged run that doesn't touch zones must not fail on a
+        # device that has a VRF-member zone.
+        set_module_args(dict(config=dict(log_martians=True), state="merged"))
+        commands = ["set firewall global-options log-martians 'enable'"]
+        self.execute_module(changed=True, commands=commands)
+
+    def test_vyos_firewall_global_set_05_merged_vrf_member(self):
+        set_module_args(
+            dict(
+                config=dict(
+                    zone=[
+                        dict(name="ZONE-15-EXISTING", vrfs=["vrf_evpn1", "vrf_evpn2"]),
+                    ],
+                ),
+                state="merged",
+            ),
+        )
+        commands = ["set firewall zone ZONE-15-EXISTING member vrf vrf_evpn2"]
+        self.execute_module(changed=True, commands=commands)
+
+    def test_vyos_firewall_global_set_06_merged_vrf_member_idempotent(self):
+        set_module_args(
+            dict(
+                config=dict(zone=[dict(name="ZONE-15-EXISTING", vrfs=["vrf_evpn1"])]),
+                state="merged",
+            ),
+        )
+        self.execute_module(changed=False, commands=[])
+
+    def test_vyos_firewall_global_set_07_replaced_vrf_member(self):
+        set_module_args(
+            dict(
+                config=dict(
+                    zone=[
+                        dict(
+                            name="ZONE-15-EXISTING",
+                            description="existing 1.5.0 zone for facts parsing test",
+                            interfaces=["eth2"],
+                            vrfs=["vrf_evpn2"],
+                        ),
+                    ],
+                ),
+                state="replaced",
+            ),
+        )
+        commands = [
+            "delete firewall zone ZONE-15-EXISTING member vrf vrf_evpn1",
+            "set firewall zone ZONE-15-EXISTING member vrf vrf_evpn2",
+        ]
+        self.execute_module(changed=True, commands=commands, sort=True)
+
+    def test_vyos_firewall_global_set_08_replaced_vrf_member_removed(self):
+        set_module_args(
+            dict(
+                config=dict(
+                    zone=[
+                        dict(
+                            name="ZONE-15-EXISTING",
+                            description="existing 1.5.0 zone for facts parsing test",
+                            interfaces=["eth2"],
+                        ),
+                    ],
+                ),
+                state="replaced",
+            ),
+        )
+        commands = [
+            "delete firewall zone ZONE-15-EXISTING member vrf vrf_evpn1",
+        ]
+        self.execute_module(changed=True, commands=commands, sort=True)
+
+    def test_vyos_firewall_global_set_09_rendered_vrf_member(self):
+        set_module_args(
+            dict(
+                config=dict(zone=[dict(name="ZONE-R", vrfs=["vrf_evpn1"])]),
+                state="rendered",
+            ),
+        )
+        commands = [
+            "set firewall zone ZONE-R default-action 'drop'",
+            "set firewall zone ZONE-R member vrf vrf_evpn1",
+        ]
+        result = self.execute_module(changed=False)
+        self.assertEqual(sorted(result["rendered"]), sorted(commands))

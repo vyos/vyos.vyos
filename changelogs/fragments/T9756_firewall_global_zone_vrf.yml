@@ -1,0 +1,5 @@
+---
+bugfixes:
+  - vyos_firewall_global - fix the module failing on every run with C(Unsupported parameters for (basic.py) module - config.zone.member) when a firewall zone has a VRF member (C(member vrf)) (https://vyos.dev/T9756).
+minor_changes:
+  - vyos_firewall_global - add the C(vrfs) zone option to manage VRF zone members (C(member vrf), VyOS 1.5+) (https://vyos.dev/T9756).

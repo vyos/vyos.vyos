@@ -317,6 +317,12 @@ options:
             - Specifies the interfaces associated with the zone.
             type: list
             elements: str
+          vrfs:
+            description:
+            - Specifies the VRFs associated with the zone (C(member vrf)).
+            - Requires VyOS 1.5 or later.
+            type: list
+            elements: str
           intra_zone_filtering:
             description:
             - Specifies a policy for intra-zone filtering.

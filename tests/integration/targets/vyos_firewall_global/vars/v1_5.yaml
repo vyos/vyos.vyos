@@ -43,7 +43,9 @@ populate_commands:
   - set firewall global-options state-policy invalid action 'reject'
   - set firewall global-options syn-cookies 'enable'
   - set firewall global-options twa-hazards-protection 'enable'
+  - set vrf name vrf_evpn1 table '1001'
   - set firewall zone ZONE-TEST member interface 'eth0.1234'
+  - set firewall zone ZONE-TEST member vrf 'vrf_evpn1'
   - set firewall zone ZONE-TEST description 'zone-test test description'
 
 replaced_commands:
@@ -63,6 +65,7 @@ replaced_commands:
   - set firewall zone FZP-2 description 'This is the Firewall zone fzp2'
   - set firewall zone FZP-2 member interface eth2
   - set firewall zone FZP-2 member interface lo
+  - set firewall zone FZP-2 member vrf vrf_evpn1
   - set firewall zone FZP-2 intra-zone-filtering action accept
 
 rendered_commands:
@@ -91,6 +94,7 @@ rendered_commands:
   - set firewall global-options syn-cookies 'enable'
   - set firewall global-options source-validation 'strict'
   - set firewall zone ZONE-TEST member interface eth0.1234
+  - set firewall zone ZONE-TEST member vrf vrf_evpn1
   - set firewall zone ZONE-TEST description 'zone-test test description'
   - set firewall zone ZONE-TEST default-action 'drop'
 
