@@ -865,3 +865,18 @@ class TestVyosBgpglobalModule(TestVyosModule):
                     )
                     result = self.execute_module(failed=True)
                     self.assertIn("remote_as must be an AS number", result["msg"])
+
+    def test_vyos_bgp_global_peer_group_disabled_settings_rendered(self):
+        set_module_args(
+            dict(
+                config=dict(
+                    as_number=65001,
+                    neighbor=[dict(address="BARE", peer_group=True, passive=False)],
+                ),
+                state="rendered",
+            ),
+        )
+        self.assertEqual(
+            sorted(self.execute_module(changed=False)["rendered"]),
+            ["set protocols bgp peer-group BARE", "set protocols bgp system-as 65001"],
+        )

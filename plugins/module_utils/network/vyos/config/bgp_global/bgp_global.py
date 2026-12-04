@@ -239,7 +239,6 @@ class Bgp_global(ResourceModule):
             "neighbor.override_capability",
             "neighbor.passive",
             "neighbor.password",
-            "neighbor.peer_group",
             "neighbor.peer_group_name",
             "neighbor.port",
             "neighbor.prefix_list",
@@ -263,12 +262,12 @@ class Bgp_global(ResourceModule):
         # neighbors and peer groups are keyed by (peer_group, name): see _bgp_global_list_to_dict
         for key, entry in wneigh.items():
             first = len(self.commands)
+            exists = key in hneigh
             hentry = hneigh.get(key, {})
             for k, v in entry.items():
                 if k == "address":
                     continue
-                # the bare "peer-group <name>" node only for a group without other settings
-                if k == "peer_group" and len(entry) > 2:
+                if k == "peer_group":  # the group itself, created below if nothing else does
                     hentry.pop(k, None)
                     continue
                 if hentry:
@@ -282,6 +281,14 @@ class Bgp_global(ResourceModule):
                         "neighbor": {"address": key[1], k: v},
                     },
                     have={"as_number": want["as_number"], "neighbor": h},
+                )
+            # a new peer group whose settings generate no command (none, or only disabled
+            # ones such as passive: false) still needs its "peer-group <name>" node
+            if key[0] and not exists and len(self.commands) == first:
+                self.addcmd(
+                    {"as_number": want["as_number"], "neighbor": {"address": key[1]}},
+                    "neighbor.peer_group",
+                    False,
                 )
             self._rename_peer_group(key, first)
         for key, entry in hneigh.items():
