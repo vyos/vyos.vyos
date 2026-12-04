@@ -63,10 +63,49 @@ class Firewall_globalFacts(object):
         if firewalls:
             objs = self.render_config(firewalls)
         facts = {}
+        dropped = []
+        self._drop_undeclared(objs, self.argument_spec["config"]["options"], "config", dropped)
+        if dropped:
+            self._module.warn(
+                "vyos_firewall_global: ignoring device configuration the module does "
+                "not support: %s" % ", ".join(sorted(set(dropped))),
+            )
         params = utils.validate_config(self.argument_spec, {"config": objs})
         facts["firewall_global"] = utils.remove_empties(params["config"])
         ansible_facts["ansible_network_resources"].update(facts)
         return ansible_facts
+
+    def _drop_undeclared(self, data, options, path, dropped):
+        """
+        Remove keys the argspec does not declare, so device configuration
+        the module does not support (e.g. a newer VyOS schema) is ignored
+        instead of failing argspec validation on every run (T9756).
+        :param data: parsed facts (dict), pruned in place
+        :param options: argspec 'options' for this level
+        :param path: dotted path of this level, for the warning
+        :param dropped: list collecting the dropped paths
+        """
+        for key in list(data):
+            spec = options.get(key)
+            if spec is None:
+                del data[key]
+                dropped.append("%s.%s" % (path, key))
+                continue
+            sub_options = spec.get("options")
+            if not sub_options:
+                continue
+            value = data[key]
+            if isinstance(value, dict):
+                self._drop_undeclared(value, sub_options, "%s.%s" % (path, key), dropped)
+            elif isinstance(value, list):
+                for item in value:
+                    if isinstance(item, dict):
+                        self._drop_undeclared(
+                            item,
+                            sub_options,
+                            "%s.%s" % (path, key),
+                            dropped,
+                        )
 
     def render_config(self, conf):
         """
@@ -455,10 +494,10 @@ class Firewall_globalFacts(object):
             # "interface <ifname>" form. No version check needed --
             # 1.4.x/1.5-rolling configs never emit 'member'.
             if raw_attr == "member" and isinstance(value, str):
-                kind, _sep, member = value.partition(" ")
-                if kind in ("interface", "vrf"):
-                    raw_attr = kind
-                    value = member.strip("'")
+                parts = value.split(None, 1)
+                if len(parts) == 2 and parts[0] in ("interface", "vrf"):
+                    raw_attr = parts[0]
+                    value = parts[1].strip("'")
 
             zone = cfg_dict.setdefault(zone_name, {"name": zone_name})
 

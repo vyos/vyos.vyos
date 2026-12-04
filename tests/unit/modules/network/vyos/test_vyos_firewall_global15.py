@@ -26,6 +26,8 @@ from unittest.mock import patch
 from ansible_collections.vyos.vyos.plugins.modules import vyos_firewall_global
 from ansible_collections.vyos.vyos.tests.unit.modules.utils import set_module_args
 
+from ansible.module_utils.basic import AnsibleModule
+
 from .vyos_module import TestVyosModule, load_fixture
 
 
@@ -65,6 +67,7 @@ class TestVyosFirewallRulesModule15(TestVyosModule):
         self.get_os_version.return_value = "1.5"
 
         self.execute_show_command = self.mock_execute_show_command.start()
+        self.extra_config = ""
         self.maxDiff = None
 
     def tearDown(self):
@@ -78,7 +81,7 @@ class TestVyosFirewallRulesModule15(TestVyosModule):
 
     def load_fixtures(self, commands=None, filename=None):
         def load_from_file(*args, **kwargs):
-            return load_fixture("vyos_firewall_global_config_v15.cfg")
+            return load_fixture("vyos_firewall_global_config_v15.cfg") + self.extra_config
 
         self.execute_show_command.side_effect = load_from_file
 
@@ -227,3 +230,43 @@ class TestVyosFirewallRulesModule15(TestVyosModule):
         ]
         result = self.execute_module(changed=False)
         self.assertEqual(sorted(result["rendered"]), sorted(commands))
+
+    def test_vyos_firewall_global_set_10_gathered_unknown_zone_attr(self):
+        # T9756: zone attributes the argspec does not declare (here
+        # 'default-firewall' from VyOS rolling) are dropped with a warning
+        # instead of failing validation.
+        self.extra_config = (
+            "\nset firewall zone ZONE-15-EXISTING default-firewall name 'TESTRULESET-V4'\n"
+        )
+        set_module_args(dict(state="gathered"))
+        with patch.object(AnsibleModule, "warn") as warn:
+            result = self.execute_module(changed=False)
+        zone = next(z for z in result["gathered"]["zone"] if z["name"] == "ZONE-15-EXISTING")
+        self.assertNotIn("default_firewall", zone)
+        self.assertEqual(zone["vrfs"], ["vrf_evpn1"])
+        warn.assert_called_once()
+        self.assertIn("config.zone.default_firewall", warn.call_args[0][0])
+
+    def test_vyos_firewall_global_set_11_merged_unknown_zone_attr(self):
+        self.extra_config = (
+            "\nset firewall zone ZONE-15-EXISTING default-firewall name 'TESTRULESET-V4'\n"
+        )
+        set_module_args(dict(config=dict(log_martians=True), state="merged"))
+        commands = ["set firewall global-options log-martians 'enable'"]
+        self.execute_module(changed=True, commands=commands)
+
+    def test_vyos_firewall_global_set_12_parsed_unknown_zone_attr(self):
+        set_module_args(
+            dict(
+                running_config=(
+                    "set firewall zone Z1 member interface eth1\n"
+                    "set firewall zone Z1 default-firewall name 'FW1'\n"
+                ),
+                state="parsed",
+            ),
+        )
+        result = self.execute_module(changed=False)
+        self.assertEqual(
+            result["parsed"]["zone"],
+            [{"name": "Z1", "interfaces": ["eth1"], "default_action": "drop"}],
+        )
