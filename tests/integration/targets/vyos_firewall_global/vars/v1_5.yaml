@@ -31,6 +31,12 @@ zone_vrf_prereq_commands:
   - set vrf name vrf_evpn1 table '1001'
   - set interfaces dummy dum9756 vrf 'vrf_evpn1'
 
+# Run by _remove_config.yaml after the firewall is deleted. vyos_config
+# only sends a delete for a path that exists, so this is safe to repeat.
+zone_vrf_cleanup_commands:
+  - delete interfaces dummy dum9756
+  - delete vrf name vrf_evpn1
+
 populate_commands:
   - set firewall global-options all-ping 'enable'
   - set firewall global-options broadcast-ping 'enable'
