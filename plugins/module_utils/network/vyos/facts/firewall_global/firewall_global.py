@@ -63,10 +63,49 @@ class Firewall_globalFacts(object):
         if firewalls:
             objs = self.render_config(firewalls)
         facts = {}
+        dropped = []
+        self._drop_undeclared(objs, self.argument_spec["config"]["options"], "config", dropped)
+        if dropped:
+            self._module.warn(
+                "vyos_firewall_global: ignoring device configuration the module does "
+                "not support: %s" % ", ".join(sorted(set(dropped))),
+            )
         params = utils.validate_config(self.argument_spec, {"config": objs})
         facts["firewall_global"] = utils.remove_empties(params["config"])
         ansible_facts["ansible_network_resources"].update(facts)
         return ansible_facts
+
+    def _drop_undeclared(self, data, options, path, dropped):
+        """
+        Remove keys the argspec does not declare, so device configuration
+        the module does not support (e.g. a newer VyOS schema) is ignored
+        instead of failing argspec validation on every run (T9756).
+        :param data: parsed facts (dict), pruned in place
+        :param options: argspec 'options' for this level
+        :param path: dotted path of this level, for the warning
+        :param dropped: list collecting the dropped paths
+        """
+        for key in list(data):
+            spec = options.get(key)
+            if spec is None:
+                del data[key]
+                dropped.append("%s.%s" % (path, key))
+                continue
+            sub_options = spec.get("options")
+            if not sub_options:
+                continue
+            value = data[key]
+            if isinstance(value, dict):
+                self._drop_undeclared(value, sub_options, "%s.%s" % (path, key), dropped)
+            elif isinstance(value, list):
+                for item in value:
+                    if isinstance(item, dict):
+                        self._drop_undeclared(
+                            item,
+                            sub_options,
+                            "%s.%s" % (path, key),
+                            dropped,
+                        )
 
     def render_config(self, conf):
         """
@@ -417,12 +456,14 @@ class Firewall_globalFacts(object):
 
         KEY_MAP = {
             "interface": "interfaces",
+            "vrf": "vrfs",
             "intra-zone-filtering": "intra-zone-filtering",
             "from": "sources",
         }
 
         LIST_ATTRS = {
             "interfaces",
+            "vrfs",
             "intra_zone_filtering",
             "sources",
         }
@@ -445,14 +486,18 @@ class Firewall_globalFacts(object):
             else:
                 value = value.strip("'")
 
-            # VyOS 1.5.0 GA wraps 'interface' under a new 'member' node:
-            # "set firewall zone <name> member interface <ifname>". Unwrap
-            # it here so it lands in the same 'interfaces' list as the
-            # pre-1.5.0 bare "interface <ifname>" form. No version check
-            # needed -- 1.4.x/1.5-rolling configs never emit 'member'.
-            if raw_attr == "member" and isinstance(value, str) and value.startswith("interface "):
-                raw_attr = "interface"
-                value = value.split(None, 1)[1].strip("'")
+            # VyOS 1.5.0 GA wraps zone members under a 'member' node:
+            # "set firewall zone <name> member interface <ifname>" and
+            # "set firewall zone <name> member vrf <vrf>" (T9756). Unwrap
+            # them here so they land in the 'interfaces' and 'vrfs' lists.
+            # 'interfaces' also takes the pre-1.5.0 bare
+            # "interface <ifname>" form. No version check needed --
+            # 1.4.x/1.5-rolling configs never emit 'member'.
+            if raw_attr == "member" and isinstance(value, str):
+                kind, _sep, member = value.partition(" ")
+                if kind in ("interface", "vrf"):
+                    raw_attr = kind
+                    value = member.strip("'")
 
             zone = cfg_dict.setdefault(zone_name, {"name": zone_name})
 

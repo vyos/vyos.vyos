@@ -24,6 +24,19 @@ merged_commands:
   - set firewall zone ZONE-TEST member interface eth0.1234
   - set firewall zone ZONE-TEST default-action 'drop'
 
+# VyOS 1.5 refuses a VRF zone member unless the VRF already holds an
+# interface in the running system (get_vrf_members() reads the kernel),
+# so the VRF and its dummy member are committed before populate_commands.
+zone_vrf_prereq_commands:
+  - set vrf name vrf_evpn1 table '1001'
+  - set interfaces dummy dum9756 vrf 'vrf_evpn1'
+
+# Run by _remove_config.yaml after the firewall is deleted. vyos_config
+# only sends a delete for a path that exists, so this is safe to repeat.
+zone_vrf_cleanup_commands:
+  - delete interfaces dummy dum9756
+  - delete vrf name vrf_evpn1
+
 populate_commands:
   - set firewall global-options all-ping 'enable'
   - set firewall global-options broadcast-ping 'enable'
@@ -44,6 +57,7 @@ populate_commands:
   - set firewall global-options syn-cookies 'enable'
   - set firewall global-options twa-hazards-protection 'enable'
   - set firewall zone ZONE-TEST member interface 'eth0.1234'
+  - set firewall zone ZONE-TEST member vrf 'vrf_evpn1'
   - set firewall zone ZONE-TEST description 'zone-test test description'
 
 replaced_commands:
@@ -63,6 +77,7 @@ replaced_commands:
   - set firewall zone FZP-2 description 'This is the Firewall zone fzp2'
   - set firewall zone FZP-2 member interface eth2
   - set firewall zone FZP-2 member interface lo
+  - set firewall zone FZP-2 member vrf vrf_evpn1
   - set firewall zone FZP-2 intra-zone-filtering action accept
 
 rendered_commands:
@@ -91,6 +106,7 @@ rendered_commands:
   - set firewall global-options syn-cookies 'enable'
   - set firewall global-options source-validation 'strict'
   - set firewall zone ZONE-TEST member interface eth0.1234
+  - set firewall zone ZONE-TEST member vrf vrf_evpn1
   - set firewall zone ZONE-TEST description 'zone-test test description'
   - set firewall zone ZONE-TEST default-action 'drop'
 
