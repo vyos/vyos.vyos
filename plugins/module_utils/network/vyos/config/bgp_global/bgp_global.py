@@ -7,6 +7,8 @@
 
 from __future__ import absolute_import, division, print_function
 
+import re
+
 
 __metaclass__ = type
 
@@ -43,7 +45,7 @@ class Bgp_global(ResourceModule):
     The vyos_bgp_global config class
     """
 
-    def __init__(self, module):
+    def __init__(self, module, vrf=None):
         super(Bgp_global, self).__init__(
             empty_fact_val={},
             facts_module=Facts(module),
@@ -52,6 +54,8 @@ class Bgp_global(ResourceModule):
             tmplt=Bgp_globalTemplate(),
         )
         self.parsers = []
+        # the VRF whose BGP instance this is (vyos_vrf), None for the global instance
+        self.vrf = vrf
 
     def _validate_template(self):
         version = get_os_version(self._module)
@@ -76,11 +80,6 @@ class Bgp_global(ResourceModule):
         :rtype: A dictionary
         :returns: The result from module execution
         """
-        version = get_os_version(self._module)
-        if LooseVersion(version) >= LooseVersion("1.4"):
-            self._asn_mod = ""
-        else:
-            self._asn_mod = " " + str(self.have.get("as_number"))
         self._validate_template()
         if self.state not in ["parsed", "gathered"]:
             self.generate_commands()
@@ -93,6 +92,50 @@ class Bgp_global(ResourceModule):
         """
         wantd = {}
         haved = {}
+        # set here, not in execute_module: vyos_vrf calls generate_commands directly
+        if LooseVersion(get_os_version(self._module)) >= LooseVersion("1.4"):
+            self._asn_mod = ""
+        else:
+            self._asn_mod = " " + str(self.have.get("as_number"))
+
+        # remote_as is an AS number or "external"/"internal"; numbers are compared as int
+        for neighbor in self.want.get("neighbor", []):
+            if "remote_as" in neighbor:
+                neighbor["remote_as"] = self._remote_as(neighbor["address"], neighbor["remote_as"])
+            v6only = neighbor.get("interface", {}).get("v6only", {})
+            if "remote_as" in v6only:
+                v6only["remote_as"] = self._remote_as(neighbor["address"], v6only["remote_as"])
+        # Options without a CLI path on VyOS 1.4 and later are dropped from want, with a
+        # warning. The version is only checked when one of them is set (no device access
+        # otherwise, e.g. for state rendered).
+        default = self.want.get("bgp_params", {}).get("default", {})
+        neighbors = [n for n in self.want.get("neighbor", []) if "default_originate" in n]
+        if ("no_ipv4_unicast" in default or neighbors) and LooseVersion(
+            get_os_version(self._module),
+        ) >= LooseVersion("1.4"):
+            # no "parameters default no-ipv4-unicast": FRR always has it
+            if default.pop("no_ipv4_unicast", None) is not None:
+                self._module.warn(
+                    "no_ipv4_unicast is ignored: VyOS 1.4 and later always apply it "
+                    "(no bgp default ipv4-unicast)",
+                )
+                if not default:
+                    self.want["bgp_params"].pop("default")
+            # default-originate only exists per address family
+            for neighbor in neighbors:
+                neighbor.pop("default_originate")
+                self._module.warn(
+                    "neighbor {0}: default_originate is ignored: VyOS 1.4 and later only "
+                    "support it per address family, see vyos_bgp_address_family".format(
+                        neighbor["address"],
+                    ),
+                )
+
+        if self.want and self.want.get("as_number") is None and self.state != "deleted":
+            self._module.fail_json(
+                msg="as_number is required: VyOS needs a system-as for every BGP "
+                "instance, including the BGP instance of each VRF",
+            )
 
         if (
             self.want.get("as_number") == self.have.get("as_number")
@@ -182,6 +225,8 @@ class Bgp_global(ResourceModule):
             "neighbor.capability_orf",
             "neighbor.default_originate",
             "neighbor.description",
+            "neighbor.interface.v6only.peer_group",
+            "neighbor.interface.v6only.remote_as",
             "neighbor.disable_capability_negotiation",
             "neighbor.disable_connected_check",
             "neighbor.disable_send_community",
@@ -214,45 +259,82 @@ class Bgp_global(ResourceModule):
 
         wneigh = want.pop("neighbor", {})
         hneigh = have.pop("neighbor", {})
-        self._compare_neigh_lists(wneigh, hneigh)
-
-        for name, entry in wneigh.items():
+        # neighbors and peer groups are keyed by (peer_group, name): see _bgp_global_list_to_dict
+        for key, entry in wneigh.items():
+            first = len(self.commands)
+            exists = key in hneigh
+            hentry = hneigh.get(key, {})
             for k, v in entry.items():
                 if k == "address":
                     continue
-                if hneigh.get(name):
-                    h = {"address": name, k: hneigh[name].pop(k, {})}
+                if k == "peer_group":  # the group itself, created below if nothing else does
+                    hentry.pop(k, None)
+                    continue
+                if hentry:
+                    h = {"address": key[1], k: hentry.pop(k, {})}
                 else:
                     h = {}
                 self.compare(
                     parsers=parsers,
                     want={
                         "as_number": want["as_number"],
-                        "neighbor": {"address": name, k: v},
+                        "neighbor": {"address": key[1], k: v},
                     },
                     have={"as_number": want["as_number"], "neighbor": h},
                 )
-        for name, entry in hneigh.items():
-            if name not in wneigh.keys():
-                if self._check_af(name):
-                    msg = "Use the _bgp_address_family module to delete the address_family under neighbor {0}, before replacing/deleting the neighbor.".format(
-                        name,
-                    )
-                    self._module.fail_json(msg=msg)
-                else:
-                    self.commands.append(
-                        "delete protocols bgp" + self._asn_mod + " neighbor " + name,
-                    )
-                    continue
-            for k, v in entry.items():
-                self.compare(
-                    parsers=parsers,
-                    want={},
-                    have={
-                        "as_number": have["as_number"],
-                        "neighbor": {"address": name, k: v},
-                    },
+            # a new peer group whose settings generate no command (none, or only disabled
+            # ones such as passive: false) still needs its "peer-group <name>" node
+            if key[0] and not exists and len(self.commands) == first:
+                self.addcmd(
+                    {"as_number": want["as_number"], "neighbor": {"address": key[1]}},
+                    "neighbor.peer_group",
+                    False,
                 )
+            self._rename_peer_group(key, first)
+        for key, entry in hneigh.items():
+            first = len(self.commands)
+            if key not in wneigh:
+                if self._check_af(key):
+                    if key[0]:
+                        # vyos_bgp_address_family only manages neighbor address families
+                        msg = (
+                            "Remove the address-family settings of peer-group {0} with "
+                            "vyos_config before replacing/deleting the peer group: "
+                            "vyos_bgp_address_family does not manage peer groups.".format(key[1])
+                        )
+                    else:
+                        msg = (
+                            "Use the _bgp_address_family module to delete the address_family under neighbor {0}, "
+                            "before replacing/deleting the neighbor.".format(key[1])
+                        )
+                    self._module.fail_json(msg=msg)
+                self.commands.append(
+                    "delete protocols bgp" + self._asn_mod + " neighbor " + key[1],
+                )
+            else:
+                for k, v in entry.items():
+                    if k == "peer_group":  # the group itself, not one of its settings
+                        continue
+                    self.compare(
+                        parsers=parsers,
+                        want={},
+                        have={
+                            "as_number": have["as_number"],
+                            "neighbor": {"address": key[1], k: v},
+                        },
+                    )
+            self._rename_peer_group(key, first)
+
+    def _rename_peer_group(self, key, first):
+        """Peer-group definitions are compared with the neighbor parsers: rename the
+        commands generated for one, from index first on."""
+        is_peer_group, name = key
+        if not is_peer_group:
+            return
+        neighbor = re.compile(r"^(\S+ protocols bgp )neighbor " + re.escape(name) + r"(?= |$)")
+        self.commands[first:] = [
+            neighbor.sub(r"\1peer-group " + name, cmd) for cmd in self.commands[first:]
+        ]
 
     def _compare_bgp_params(self, want, have):
         parsers = [
@@ -280,6 +362,19 @@ class Bgp_global(ResourceModule):
 
         wbgp = want.pop("bgp_params", {})
         hbgp = have.pop("bgp_params", {})
+        # The as-path flags (confed, ignore, multipath-relax) are separate leaves in VyOS:
+        # changing as_path has to delete the flag it replaces.
+        w_as_path = wbgp.get("bestpath", {}).get("as_path")
+        h_as_path = hbgp.get("bestpath", {}).get("as_path")
+        if w_as_path and h_as_path and w_as_path != h_as_path:
+            self.addcmd(
+                {
+                    "as_number": want["as_number"],
+                    "bgp_params": {"bestpath": {"as_path": h_as_path}},
+                },
+                "bgp_params.bestpath.as_path",
+                True,
+            )
         for name, entry in wbgp.items():
             if name == "confederation":
                 if entry != hbgp.pop(name, {}):
@@ -352,28 +447,14 @@ class Bgp_global(ResourceModule):
                     },
                 )
 
-    def _compare_neigh_lists(self, want, have):
-        for attrib in [
-            "distribute_list",
-            "filter_list",
-            "prefix_list",
-            "route_map",
-        ]:
-            wdict = want.pop(attrib, {})
-            hdict = have.pop(attrib, {})
-            for key, entry in wdict.items():
-                if entry != hdict.pop(key, {}):
-                    self.addcmd(entry, "neighbor.{0}".format(attrib), False)
-            # remove remaining items in have for replaced
-            for entry in hdict.values():
-                self.addcmd(entry, "neighbor.{0}".format(attrib), True)
-
     def _bgp_global_list_to_dict(self, entry):
         for name, proc in entry.items():
             if "neighbor" in proc:
                 neigh_dict = {}
                 for entry in proc.get("neighbor", []):
-                    neigh_dict.update({entry["address"]: entry})
+                    # a peer group and a neighbor may have the same name
+                    key = (bool(entry.get("peer_group")), entry["address"])
+                    neigh_dict.update({key: entry})
                 proc["neighbor"] = neigh_dict
 
             if "network" in proc:
@@ -400,17 +481,30 @@ class Bgp_global(ResourceModule):
                 "set protocols bgp " + "system-as" + " " + str(want.get("as_number")),
             )
 
-    def _check_af(self, neighbor):
-        af_present = False
-        if self._connection:
-            config_lines = self._get_config(self._connection).splitlines()
-            for line in config_lines:
-                if neighbor in line:
-                    if "address-family" in line:
-                        af_present = True
-        return af_present
+    def _check_af(self, key):
+        if not self._connection:
+            return False
+        is_peer_group, name = key
+        scope = "vrf name {0} ".format(self.vrf) if self.vrf else ""
+        af_line = re.compile(
+            r"^set "
+            + re.escape(scope)
+            + r"protocols bgp (?:\d+ )?"
+            + ("peer-group " if is_peer_group else "neighbor ")
+            + re.escape(name)
+            + r" address-family\b",
+        )
+        return any(af_line.match(line) for line in self._get_config(self._connection).splitlines())
 
     def _get_config(self, connection):
-        return connection.get(
-            'show configuration commands |  match "set protocols bgp .*neighbor"',
+        return connection.get('show configuration commands | match "protocols bgp"')
+
+    def _remote_as(self, address, value):
+        if str(value) in ("external", "internal"):
+            return str(value)
+        if str(value).isdigit() and 1 <= int(value) <= 4294967294:
+            return int(value)
+        self._module.fail_json(
+            msg="neighbor {0}: remote_as must be an AS number (1-4294967294), "
+            "'external' or 'internal', got {1!r}".format(address, value),
         )

@@ -486,3 +486,44 @@ class TestVyosBgpglobalModule(TestVyosModule):
             # ],
         }
         self.assertEqual(sorted(gather_list), sorted(result["gathered"]))
+
+    def test_vyos_bgp_global_bestpath_multipath_relax_parsed(self):
+        set_module_args(
+            dict(
+                running_config=load_fixture("vyos_bgp_global_parsed_multipath_relax_config.cfg"),
+                state="parsed",
+            ),
+        )
+        self.assertEqual(
+            self.execute_module(changed=False)["parsed"],
+            {"as_number": 65536, "bgp_params": {"bestpath": {"as_path": "multipath-relax"}}},
+        )
+
+    def test_vyos_bgp_global_remote_as_external_parsed(self):
+        set_module_args(
+            dict(
+                running_config=load_fixture("vyos_bgp_global_parsed_remote_as_config.cfg"),
+                state="parsed",
+            ),
+        )
+        self.assertEqual(
+            self.execute_module(changed=False)["parsed"],
+            {"as_number": 65536, "neighbor": [{"address": "192.0.2.1", "remote_as": "external"}]},
+        )
+
+    def test_vyos_bgp_global_interface_v6only_parsed(self):
+        set_module_args(
+            dict(
+                running_config=load_fixture("vyos_bgp_global_parsed_v6only_config.cfg"),
+                state="parsed",
+            ),
+        )
+        self.assertEqual(
+            self.execute_module(changed=False)["parsed"],
+            {
+                "as_number": 65536,
+                "neighbor": [
+                    {"address": "eth1", "interface": {"v6only": {"remote_as": "external"}}},
+                ],
+            },
+        )
