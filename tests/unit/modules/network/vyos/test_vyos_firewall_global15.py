@@ -23,10 +23,10 @@ __metaclass__ = type
 
 from unittest.mock import patch
 
+from ansible.module_utils.basic import AnsibleModule
+
 from ansible_collections.vyos.vyos.plugins.modules import vyos_firewall_global
 from ansible_collections.vyos.vyos.tests.unit.modules.utils import set_module_args
-
-from ansible.module_utils.basic import AnsibleModule
 
 from .vyos_module import TestVyosModule, load_fixture
 
