@@ -16,7 +16,9 @@
               authentication: newpass
               multicast:
                 - dynamic
+              network_id: 1
             - name: tun1
+              network_id: 2
               nhs:
                 - tunnel_ip: dynamic
                   nbma:

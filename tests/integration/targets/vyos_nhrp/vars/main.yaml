@@ -15,6 +15,7 @@ spoke: &spoke
     - tunnel_ip: 10.0.0.2
       nbma: 192.0.2.2
   mtu: 1400
+  network_id: 2
   nhs:
     - tunnel_ip: dynamic
       nbma:
@@ -31,6 +32,7 @@ merged:
     - set protocols nhrp tunnel tun0 registration-no-unique
     - set protocols nhrp tunnel tun0 multicast dynamic
     - set protocols nhrp tunnel tun1 mtu 1400
+    - set protocols nhrp tunnel tun1 network-id 2
     - set protocols nhrp tunnel tun1 shortcut
     - set protocols nhrp tunnel tun1 map tunnel-ip 10.0.0.2 nbma 192.0.2.2
     - set protocols nhrp tunnel tun1 nhs tunnel-ip dynamic nbma 192.0.2.1
@@ -51,7 +53,6 @@ replaced:
   commands:
     - set protocols nhrp tunnel tun0 authentication '********'
     - delete protocols nhrp tunnel tun0 holdtime
-    - delete protocols nhrp tunnel tun0 network-id
     - delete protocols nhrp tunnel tun0 redirect
     - delete protocols nhrp tunnel tun0 registration-no-unique
     - delete protocols nhrp tunnel tun1 map tunnel-ip 10.0.0.2
@@ -63,7 +64,9 @@ replaced:
         authentication: "VALUE_SPECIFIED_IN_NO_LOG_PARAMETER"
         multicast:
           - dynamic
+        network_id: 1
       - name: tun1
+        network_id: 2
         nhs:
           - tunnel_ip: dynamic
             nbma:
@@ -117,6 +120,7 @@ round_trip:
           - tunnel_ip: 10.0.0.2
             nbma: 192.0.2.2
         mtu: 1400
+        network_id: 2
         nhs:
           - tunnel_ip: dynamic
             nbma:
