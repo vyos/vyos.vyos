@@ -77,7 +77,8 @@ class Nhrp(ResourceModule):
                     if not nhs.get("nbma"):
                         self._module.fail_json(
                             msg="nhs tunnel_ip {0} on tunnel {1} needs at least one nbma "
-                            "address; omit the entry to remove it".format(nhs["tunnel_ip"], name),
+                            "address; to remove the NHS, omit it with state replaced or "
+                            "overridden".format(nhs["tunnel_ip"], name),
                         )
 
         if self.state == "deleted":
