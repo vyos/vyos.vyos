@@ -207,3 +207,54 @@ class TestVyosNhrpModule(TestVyosModule):
         )
         result = self.execute_module(failed=True)
         self.assertIn("missing required arguments: nbma", result["msg"])
+
+    def test_vyos_nhrp_nhs_without_nbma_rejected(self):
+        # VyOS requires an NBMA address on every NHS; an empty list passes the argspec
+        set_module_args(
+            dict(
+                config=dict(tunnels=[dict(name="tun1", nhs=[dict(tunnel_ip="dynamic", nbma=[])])]),
+                state="merged",
+            ),
+        )
+        result = self.execute_module(failed=True)
+        self.assertIn("nhs tunnel_ip dynamic on tunnel tun1 needs at least one nbma", result["msg"])
+
+    def test_vyos_nhrp_merged_static_nhs_nbma_replaced(self):
+        # a static NHS holds one NBMA address: merging a new one replaces the old one
+        set_module_args(
+            dict(
+                config=dict(
+                    tunnels=[
+                        dict(name="tun2", nhs=[dict(tunnel_ip="10.0.0.1", nbma=["203.0.113.1"])]),
+                    ],
+                ),
+                state="merged",
+            ),
+        )
+        commands = [
+            "delete protocols nhrp tunnel tun2 nhs tunnel-ip 10.0.0.1 nbma 192.0.2.1",
+            "set protocols nhrp tunnel tun2 nhs tunnel-ip 10.0.0.1 nbma 203.0.113.1",
+        ]
+        self.execute_module(
+            changed=True,
+            commands=commands,
+            filename="vyos_nhrp_config_static_nhs.cfg",
+        )
+
+    def test_vyos_nhrp_merged_dynamic_nhs_nbma_added(self):
+        # the dynamic NHS collects NBMA addresses: merging adds without removing
+        set_module_args(
+            dict(
+                config=dict(
+                    tunnels=[
+                        dict(name="tun2", nhs=[dict(tunnel_ip="dynamic", nbma=["203.0.113.2"])]),
+                    ],
+                ),
+                state="merged",
+            ),
+        )
+        self.execute_module(
+            changed=True,
+            commands=["set protocols nhrp tunnel tun2 nhs tunnel-ip dynamic nbma 203.0.113.2"],
+            filename="vyos_nhrp_config_static_nhs.cfg",
+        )

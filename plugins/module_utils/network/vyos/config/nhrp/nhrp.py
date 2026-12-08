@@ -70,6 +70,16 @@ class Nhrp(ResourceModule):
         wantd = self._tunnels(self.want)
         haved = self._tunnels(self.have)
 
+        if self.state != "deleted":
+            # VyOS requires an NBMA address on every NHS
+            for name, want in wantd.items():
+                for nhs in want.get("nhs") or []:
+                    if not nhs.get("nbma"):
+                        self._module.fail_json(
+                            msg="nhs tunnel_ip {0} on tunnel {1} needs at least one nbma "
+                            "address; omit the entry to remove it".format(nhs["tunnel_ip"], name),
+                        )
+
         if self.state == "deleted":
             if not wantd:
                 # no tunnels given: remove all of protocols nhrp
@@ -130,7 +140,7 @@ class Nhrp(ResourceModule):
             hnbma = set((haven.get(ip) or {}).get("nbma") or [])
             for nbma in sorted(wnbma - hnbma):
                 self.addcmd({"name": name, "nhs": {"tunnel_ip": ip, "nbma": nbma}}, "nhs", False)
-            if not merge:
+            if not merge or ip != "dynamic":
                 for nbma in sorted(hnbma - wnbma):
                     self.commands.append(
                         "delete protocols nhrp tunnel {0} nhs tunnel-ip {1} nbma {2}".format(
