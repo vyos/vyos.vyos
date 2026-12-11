@@ -114,6 +114,81 @@
       - result.changed == True
       - "{{ ssh_aggregate_change['commands'] | symmetric_difference(result['commands']) |length == 0 }}"
 
+- name: Change full name only, public_keys omitted (T9556)
+  register: result
+  vyos.vyos.vyos_user:
+    name: ssh_test_1
+    full_name: "key keeper"
+    state: present
+
+- assert:
+    that:
+      - result.changed == true
+      - result.commands == ["set system login user ssh_test_1 full-name 'key keeper'"]
+
+- name: Read ssh_test_1 keys from the device
+  register: device
+  vyos.vyos.vyos_command:
+    commands:
+      - show configuration commands | match "login user ssh_test_1 authentication public-keys"
+
+- assert:
+    that:
+      - "'public-keys test_key_3' in device.stdout[0]"
+
+- name: Remove all keys with an explicit empty list (T9556)
+  register: result
+  vyos.vyos.vyos_user:
+    name: ssh_test_1
+    public_keys: []
+    state: present
+
+- assert:
+    that:
+      - result.changed == true
+      - result.commands == ["delete system login user ssh_test_1 authentication public-keys test_key_3"]
+
+- name: Read ssh_test_1 keys from the device
+  register: device
+  vyos.vyos.vyos_command:
+    commands:
+      - show configuration commands | match "login user ssh_test_1 "
+
+- assert:
+    that:
+      - "'public-keys' not in device.stdout[0]"
+      - "'full-name' in device.stdout[0]"
+
+- name: Remove all keys with an explicit empty list (Idempotent)
+  register: result
+  vyos.vyos.vyos_user:
+    name: ssh_test_1
+    public_keys: []
+    state: present
+
+- assert:
+    that:
+      - result.changed == false
+      - result.commands | length == 0
+
+- name: Aggregate item empty public_keys overrides top-level keys (T9556)
+  register: result
+  vyos.vyos.vyos_user:
+    aggregate:
+      - name: ssh_test_2
+        public_keys: []
+      - name: ssh_test_3
+    public_keys:
+      - name: test_key_4
+        key: "AAAAC3NzaC1lZDI1NTE5AAAAIFIR0jrMvBdmvTJNY5EDhOD+eixvbOinhY1eBU2uyuhu"
+        type: ssh-ed25519
+    state: present
+
+- assert:
+    that:
+      - result.changed == true
+      - result.commands == ["delete system login user ssh_test_2 authentication public-keys test_key_4"]
+
 - name: tearDown
   register: result
   vyos.vyos.vyos_user:
