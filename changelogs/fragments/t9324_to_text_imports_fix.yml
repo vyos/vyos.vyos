@@ -1,0 +1,4 @@
+---
+trivial:
+  - replace deprecated ansible.module_utils._text import to_text by ansible.module_utils.common.text.converters
+  - replace deprecated ansible.module_utils.common._collections_compat imports by collections.abc
