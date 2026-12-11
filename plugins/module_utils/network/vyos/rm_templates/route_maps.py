@@ -96,20 +96,26 @@ class Route_mapsTemplate(NetworkTemplate):
             "name": "description",
             "getval": re.compile(
                 r"""
-                ^set\spolicy\sroute-map\s(?P<route_map>\S+)\srule\s(?P<sequence>\d+)\sdescription\s(?P<description>\S+)\s*$""",
+                ^set\spolicy\sroute-map\s(?P<route_map>\S+)\srule\s(?P<sequence>\d+)\sdescription\s
+                (?:'(?P<sq>.*)'|"(?P<dq>.*)"|(?P<bare>\S+))\s*$""",
                 re.VERBOSE,
             ),
-            "setval": "policy route-map {{route_map}} rule {{sequence}} description {{description}}",
+            "setval": (
+                "policy route-map {{route_map}} rule {{sequence}} "
+                "description '{{ description | replace(\"'\", \"\\\\'\") }}'"
+            ),
             "result": {
                 "route_maps": {
                     "{{ route_map }}": {
-                        "route_map": '{{ route_map }}',
+                        "route_map": "{{ route_map }}",
                         "entries": {
-                            "{{sequence}}":
-                                {
-                                    "sequence": "{{sequence}}",
-                                    "description": "{{description}}",
-                                },
+                            "{{sequence}}": {
+                                "sequence": "{{sequence}}",
+                                "description": (
+                                    "{{ (sq | replace(\"\\\\'\", \"'\") if sq is defined "
+                                    "else (dq if dq is defined else bare)) | tojson }}"
+                                ),
+                            },
                         },
                     },
                 },
