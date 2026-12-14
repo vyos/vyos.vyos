@@ -457,3 +457,72 @@ class TestVyosVppAclModule(TestVyosModule):
             commands=["set vpp acl mac tag-name 16 rule 10 action permit"],
             filename="vyos_vpp_acl_config_name_literals.cfg",
         )
+
+    def test_vyos_vpp_acl_description_single_quote_rejected(self):
+        # all four description options: ip/mac ACL and ip/mac rule
+        set_module_args(
+            dict(
+                config=dict(
+                    ip=dict(
+                        acls=[
+                            dict(
+                                name="WEB-IN",
+                                description="Owner's ACL",
+                                rules=[dict(number=10, action="permit", description="it's ip")],
+                            ),
+                        ],
+                    ),
+                    mac=dict(
+                        acls=[
+                            dict(
+                                name="MAC-FILTER",
+                                description="vendor's",
+                                rules=[dict(number=10, action="deny", description="it's mac")],
+                            ),
+                        ],
+                    ),
+                ),
+                state="rendered",
+            ),
+        )
+        result = self.execute_module(failed=True)
+        self.assertIn("single quote", result["msg"])
+        for value in ("Owner's ACL", "it's ip", "vendor's", "it's mac"):
+            self.assertIn(value, result["msg"])
+
+    def test_vyos_vpp_acl_description_single_quote_rejected_before_commands(self):
+        set_module_args(
+            dict(
+                config=dict(
+                    ip=dict(
+                        acls=[dict(name="MGMT", rules=[dict(number=10, description="ops' rule")])],
+                    ),
+                ),
+                state="merged",
+            ),
+        )
+        result = self.execute_module(failed=True)
+        self.assertIn("ops' rule", result["msg"])
+        self.assertNotIn("commands", result)
+
+    def test_vyos_vpp_acl_description_double_quote_accepted(self):
+        set_module_args(
+            dict(
+                config=dict(ip=dict(acls=[dict(name="MGMT", description='say "hi"')])),
+                state="merged",
+            ),
+        )
+        self.execute_module(
+            changed=True,
+            commands=["set vpp acl ip tag-name MGMT description 'say \"hi\"'"],
+        )
+
+    def test_vyos_vpp_acl_deleted_ignores_description(self):
+        # deleted uses names only: a description it never renders must not fail it
+        set_module_args(
+            dict(
+                config=dict(ip=dict(acls=[dict(name="WEB-OUT", description="Owner's ACL")])),
+                state="deleted",
+            ),
+        )
+        self.execute_module(changed=True, commands=["delete vpp acl ip tag-name WEB-OUT"])

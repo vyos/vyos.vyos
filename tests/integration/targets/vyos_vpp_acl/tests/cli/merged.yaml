@@ -27,5 +27,32 @@
         that:
           - result['changed'] == false
 
+    - name: Reject a description with a single quote before sending commands
+      register: result
+      ignore_errors: true
+      vyos.vyos.vyos_vpp_acl:
+        config:
+          ip:
+            acls:
+              - name: MGMT
+                description: "Owner's ACL"
+        state: merged
+
+    - assert:
+        that:
+          - result.failed == true
+          - "'single quote' in result.msg"
+          - "'Owner' in result.msg"
+
+    - name: Gather the configuration after the rejected change
+      register: result
+      vyos.vyos.vyos_vpp_acl:
+        state: gathered
+
+    - name: Assert that the device configuration is unchanged
+      assert:
+        that:
+          - result.gathered == base
+
   always:
     - include_tasks: _remove_config.yaml

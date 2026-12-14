@@ -83,6 +83,7 @@ class Vpp_acl(ResourceModule):
             self._deleted(want, have)
             return
 
+        self._validate_descriptions(want)
         merge = self.state in ("merged", "rendered")
         emptied = []
         for family in FAMILIES:
@@ -111,6 +112,22 @@ class Vpp_acl(ResourceModule):
                     merge,
                 )
         self._delete_emptied(emptied, have)
+
+    def _validate_descriptions(self, want):
+        """Descriptions are rendered single-quoted, so a value containing a single quote
+        leaves the quote unclosed and the CLI waits for more input. VyOS does not accept
+        the character in values either: fail before building any command."""
+        bad = []
+        for family in FAMILIES:
+            for acl in (want.get(family) or {}).get("acls") or []:
+                values = [acl.get("description")]
+                values.extend(rule.get("description") for rule in acl.get("rules") or [])
+                bad.extend(value for value in values if value and "'" in value)
+        if bad:
+            self._module.fail_json(
+                msg="descriptions containing a single quote cannot be rendered, and VyOS "
+                "does not accept the character in values: %s" % ", ".join(repr(v) for v in bad),
+            )
 
     def _deleted(self, want, have):
         """Delete the given ACLs and bindings, or all of vpp acl."""
