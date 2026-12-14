@@ -59,27 +59,59 @@ from ansible_collections.ansible.netcommon.plugins.module_utils.network.common.u
 from ansible_collections.vyos.vyos.plugins.cliconf_utils.vyosconf import VyosConf
 
 
-_CONFIG_WORD_RE = re.compile(r"""'([^']*)'|"((?:[^"\\]|\\.)*)"|([^\s'"]+)|(\S)""")
-
-
 def _config_words(line):
-    """Split a config line into words, so quotes delimit a value rather than becoming part of it."""
+    """Split a config line into words the way the configuration shell does.
+
+    Single quotes keep backslashes literal; double quotes unescape only \\" and \\\\;
+    an unquoted backslash escapes the next character. Spans with no whitespace between
+    them form one word, so 'foo'bar is foobar. An unmatched quote is kept as text.
+    """
     words = []
-    end = None
-    for match in _CONFIG_WORD_RE.finditer(line):
-        single, double, bare, lone = match.groups()
-        if single is not None:
-            span = single
-        elif double is not None:
-            span = re.sub(r'\\(["\\])', r"\1", double)
-        else:
-            span = bare if bare is not None else lone
-        # spans with no whitespace between them are one word, as in the shell: 'foo'bar is foobar
-        if match.start() == end:
-            words[-1] += span
-        else:
-            words.append(span)
-        end = match.end()
+    word = None
+    # after an unmatched quote, later quotes of that kind are text too, so the scan stays one pass
+    no_single = no_double = False
+    i, n = 0, len(line)
+    while i < n:
+        c = line[i]
+        if c.isspace():
+            if word is not None:
+                words.append(word)
+                word = None
+            i += 1
+            continue
+        if word is None:
+            word = ""
+        if c == "'" and not no_single:
+            start = i + 1
+            close = line.find("'", start)
+            if close != -1:
+                word += line[start:close]
+                i = close + 1
+                continue
+            no_single = True
+        elif c == '"' and not no_double:
+            j, span = i + 1, []
+            while j < n and line[j] != '"':
+                if line[j] == "\\" and j + 1 < n:
+                    nxt = line[j + 1]
+                    span.append(nxt if nxt in '"\\' else "\\" + nxt)
+                    j += 2
+                else:
+                    span.append(line[j])
+                    j += 1
+            if j < n:
+                word += "".join(span)
+                i = j + 1
+                continue
+            no_double = True
+        elif c == "\\" and i + 1 < n:
+            word += line[i + 1]
+            i += 2
+            continue
+        word += c
+        i += 1
+    if word is not None:
+        words.append(word)
     return tuple(words)
 
 
