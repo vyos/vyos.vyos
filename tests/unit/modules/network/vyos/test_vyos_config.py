@@ -546,6 +546,19 @@ class TestVyosConfigModule(TestVyosModule):
         diff = self.cliconf_obj.get_diff(candidate, running)
         self.assertEqual(diff["config_diff"], [])
 
+    def test_vyos_config_match_line_joins_adjacent_quoted_and_bare_spans(self):
+        """
+        Adjacent quoted and bare spans form one word, as in the shell:
+        'foo'bar is foobar, not the configured 'foo bar'.
+        """
+        running = "set interfaces ethernet eth0 description 'foo bar'"
+        candidate = "set interfaces ethernet eth0 description 'foo'bar"
+        diff = self.cliconf_obj.get_diff(candidate, running)
+        self.assertEqual(diff["config_diff"], [candidate])
+        candidate = "set interfaces ethernet eth0 description foo' 'bar"
+        diff = self.cliconf_obj.get_diff(candidate, running)
+        self.assertEqual(diff["config_diff"], [])
+
     def test_vyos_config_match_line_ignores_comment_and_blank_lines(self):
         """
         A src/lines candidate containing comment or blank lines must not

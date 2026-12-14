@@ -59,20 +59,27 @@ from ansible_collections.ansible.netcommon.plugins.module_utils.network.common.u
 from ansible_collections.vyos.vyos.plugins.cliconf_utils.vyosconf import VyosConf
 
 
-_CONFIG_WORD_RE = re.compile(r"""'([^']*)'|"((?:[^"\\]|\\.)*)"|(\S+)""")
+_CONFIG_WORD_RE = re.compile(r"""'([^']*)'|"((?:[^"\\]|\\.)*)"|([^\s'"]+)|(\S)""")
 
 
 def _config_words(line):
     """Split a config line into words, so quotes delimit a value rather than becoming part of it."""
     words = []
+    end = None
     for match in _CONFIG_WORD_RE.finditer(line):
-        single, double, bare = match.groups()
+        single, double, bare, lone = match.groups()
         if single is not None:
-            words.append(single)
+            span = single
         elif double is not None:
-            words.append(re.sub(r'\\(["\\])', r"\1", double))
+            span = re.sub(r'\\(["\\])', r"\1", double)
         else:
-            words.append(bare)
+            span = bare if bare is not None else lone
+        # spans with no whitespace between them are one word, as in the shell: 'foo'bar is foobar
+        if match.start() == end:
+            words[-1] += span
+        else:
+            words.append(span)
+        end = match.end()
     return tuple(words)
 
 
