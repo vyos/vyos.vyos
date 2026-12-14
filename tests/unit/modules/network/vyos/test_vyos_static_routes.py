@@ -364,6 +364,22 @@ class TestVyosStaticRoutesModule(TestVyosModule):
             ),
         )
 
+    def test_vyos_static_routes_gathered_legacy_interface_next_hops(self):
+        set_module_args(dict(state="gathered"))
+        result = self.execute_module(
+            changed=False,
+            filename="vyos_static_routes_legacy_interface_config.cfg",
+        )
+        self.assertEqual(
+            result["gathered"],
+            self._legacy_interface_route(
+                [
+                    dict(interface="eth0", admin_distance=20),
+                    dict(interface="eth1", enabled=False),
+                ],
+            ),
+        )
+
     def test_vyos_static_routes_merged_legacy_interface_next_hops_idempotent(self):
         set_module_args(
             dict(
