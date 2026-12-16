@@ -352,7 +352,7 @@ class Static_routes(ConfigBase):
                                 key="next-hop-interface",
                                 value=hop[element],
                                 opr=opr,
-                            ).replace("route", "interface-route"),
+                            ).replace("route", "interface-route", 1),
                         )
                     elif element == "interface" and LooseVersion(
                         get_os_version(self._module),
@@ -454,7 +454,7 @@ class Static_routes(ConfigBase):
                                 key="next-hop-interface",
                                 value=hop[element],
                                 remove=True,
-                            ).replace("route", "interface-route"),
+                            ).replace("route", "interface-route", 1),
                         )
                     elif element == "interface" and LooseVersion(
                         get_os_version(self._module),
@@ -569,7 +569,7 @@ class Static_routes(ConfigBase):
                 attrib=hop["interface"] + attrib,
                 value=value,
                 **kwargs,
-            ).replace("route", "interface-route")
+            ).replace("route", "interface-route", 1)
         return self._compute_command(
             dest=dest,
             key="interface",

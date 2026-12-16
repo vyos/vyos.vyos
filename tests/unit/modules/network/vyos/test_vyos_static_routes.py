@@ -346,6 +346,27 @@ class TestVyosStaticRoutesModule(TestVyosModule):
             ),
         )
 
+    def test_vyos_static_routes_rendered_interface_name_containing_route(self):
+        set_module_args(
+            dict(
+                config=self._legacy_interface_route(
+                    [dict(interface="enproute0", admin_distance=5)],
+                ),
+                state="rendered",
+            ),
+        )
+        result = self.execute_module(changed=False)
+        self.assertEqual(
+            sorted(result["rendered"]),
+            sorted(
+                [
+                    "set protocols static route 10.0.0.0/8",
+                    "set protocols static interface-route 10.0.0.0/8 next-hop-interface 'enproute0'",
+                    "set protocols static interface-route 10.0.0.0/8 next-hop-interface enproute0 distance '5'",
+                ],
+            ),
+        )
+
     def test_vyos_static_routes_parsed_legacy_interface_next_hops(self):
         set_module_args(
             dict(
