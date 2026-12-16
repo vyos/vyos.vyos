@@ -883,6 +883,17 @@ class Firewall_global(ConfigBase):
                                     attr,
                                 ),
                             )
+                        elif key == "vrfs":
+                            commands.extend(
+                                self._render_vrfs(
+                                    key,
+                                    want,
+                                    h,
+                                    opr,
+                                    cmd,
+                                    want["name"],
+                                ),
+                            )
                         elif key == "intra_zone_filtering":
                             commands.extend(
                                 self._render_izf(
@@ -962,6 +973,26 @@ class Firewall_global(ConfigBase):
             self._module.fail_json(msg={"want": want, "have": have, "opr": opr})
 
         return commands
+
+    def _render_vrfs(self, attr, w, h, opr, cmd, name):
+        """
+        This function forms the commands for VRF zone members
+        ("member vrf <vrf>", VyOS 1.5+) based on the 'opr'.
+        :param attr: attribute name.
+        :param w: the desired config.
+        :param h: the target config.
+        :param opr: True/False.
+        :param cmd: commands to be prepend.
+        :param name: name of the zone.
+        :return: generated list of commands.
+        """
+        want = (w or {}).get(attr) or []
+        have = (h or {}).get(attr) or []
+        if opr or have:
+            vrfs = list_diff_want_only(want, have)
+        else:
+            vrfs = want
+        return [cmd + " " + name + " member vrf " + vrf for vrf in vrfs]
 
     def _render_izf(self, attr, w, h, opr, cmd, name, type):
         """
