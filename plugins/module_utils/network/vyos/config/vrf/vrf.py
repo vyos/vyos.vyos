@@ -205,7 +205,7 @@ class Vrf(ResourceModule):
                         {},
                     )
                     if protocol_name == "bgp":
-                        bgp_module = Bgp_global(self._module)
+                        bgp_module = Bgp_global(self._module, vrf=wname)
                         bgp_module._validate_template()
                         bgp_module.want = w_p_dict
                         bgp_module.have = h_p_dict
