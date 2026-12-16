@@ -4,3 +4,10 @@
     lines: "delete firewall\n"
   ansible.netcommon.cli_config:
     config: "{{ lines }}"
+
+- name: Remove zone VRF prerequisites
+  vyos.vyos.vyos_config:
+    lines: "{{ zone_vrf_cleanup_commands }}"
+  vars:
+    ansible_connection: ansible.netcommon.network_cli
+  when: zone_vrf_cleanup_commands is defined

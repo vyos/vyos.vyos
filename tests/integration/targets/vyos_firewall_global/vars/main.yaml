@@ -156,6 +156,8 @@ populate:
       description: zone-test test description
       interfaces:
         - eth0.1234
+      vrfs:
+        - vrf_evpn1
       default_action: drop
 replaced:
   commands: "{{ replaced_commands }}"
@@ -208,6 +210,8 @@ replaced:
         interfaces:
           - eth2
           - lo
+        vrfs:
+          - vrf_evpn1
         intra_zone_filtering:
           action: accept
   config:
@@ -256,6 +260,8 @@ replaced:
         interfaces:
           - eth2
           - lo
+        vrfs:
+          - vrf_evpn1
         intra_zone_filtering:
           action: accept
   diff_config:
@@ -342,6 +348,8 @@ rendered:
         description: zone-test test description
         interfaces:
           - eth0.1234
+        vrfs:
+          - vrf_evpn1
         default_action: drop
 
 deleted:
