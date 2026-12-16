@@ -112,8 +112,8 @@ class Route_mapsTemplate(NetworkTemplate):
                             "{{sequence}}": {
                                 "sequence": "{{sequence}}",
                                 "description": (
-                                    "{{ (sq | replace(\"\\\\\\\\\", \"\\\\\") | replace('\\\\\"', '\"') if sq is defined "
-                                    "else (dq if dq is defined else bare)) | tojson }}"
+                                    "\"{{ (sq | replace(\"\\\\\\\\\", \"\\\\\") | replace('\\\\\"', '\"') if sq is defined "
+                                    "else (dq if dq is defined else bare)) | replace(\"\\\\\", \"\\\\\\\\\") | replace('\"', '\\\\\"') }}\""
                                 ),
                             },
                         },
