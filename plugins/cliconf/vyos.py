@@ -62,7 +62,7 @@ from ansible_collections.vyos.vyos.plugins.cliconf_utils.vyosconf import VyosCon
 def _config_words(line):
     """Split a config line into words the way the configuration shell does.
 
-    Single quotes keep backslashes literal; double quotes unescape only \\" and \\\\;
+    Single quotes keep backslashes literal; double quotes unescape only \\", \\\\, \\$ and \\`;
     an unquoted backslash escapes the next character. Spans with no whitespace between
     them form one word, so 'foo'bar is foobar. An unmatched quote is kept as text.
     """
@@ -73,7 +73,8 @@ def _config_words(line):
     i, n = 0, len(line)
     while i < n:
         c = line[i]
-        if c.isspace():
+        # only the shell's separators; other Unicode whitespace stays inside the word
+        if c in " \t\n":
             if word is not None:
                 words.append(word)
                 word = None
@@ -94,7 +95,7 @@ def _config_words(line):
             while j < n and line[j] != '"':
                 if line[j] == "\\" and j + 1 < n:
                     nxt = line[j + 1]
-                    span.append(nxt if nxt in '"\\' else "\\" + nxt)
+                    span.append(nxt if nxt in '"\\$`' else "\\" + nxt)
                     j += 2
                 else:
                     span.append(line[j])

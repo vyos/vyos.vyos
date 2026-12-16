@@ -572,6 +572,23 @@ class TestVyosConfigModule(TestVyosModule):
             diff = self.cliconf_obj.get_diff(candidate, running)
             self.assertEqual(diff["config_diff"], [candidate])
 
+    def test_vyos_config_match_line_unescapes_dollar_and_backtick_in_double_quotes(self):
+        """
+        Inside double quotes the shell drops the backslash before $ and `,
+        so "cost\\$5" sets cost$5, not the configured cost\\$5.
+        """
+        for char in "$`":
+            running = "set interfaces ethernet eth0 description 'cost\\%s5'" % char
+            candidate = 'set interfaces ethernet eth0 description "cost\\%s5"' % char
+            diff = self.cliconf_obj.get_diff(candidate, running)
+            self.assertEqual(diff["config_diff"], [candidate])
+
+    def test_vyos_config_match_line_keeps_non_breaking_space_in_word(self):
+        running = "set interfaces ethernet eth0 description 'a b'"
+        candidate = "set interfaces ethernet eth0 description a\u00a0b"
+        diff = self.cliconf_obj.get_diff(candidate, running)
+        self.assertEqual(diff["config_diff"], [candidate])
+
     def test_vyos_config_match_line_unmatched_quotes_parse_in_linear_time(self):
         candidate = 'set interfaces ethernet eth0 description "' + '\\"' * 50000
         diff = self.cliconf_obj.get_diff(candidate, self.running_config)
