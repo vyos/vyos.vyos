@@ -188,6 +188,10 @@ class Firewall_globalArgs(object):  # pylint: disable=R0903
                             "type": "list",
                         },
                         "local_zone": {"type": "bool"},
+                        "vrfs": {
+                            "elements": "str",
+                            "type": "list",
+                        },
                         "name": {
                             "required": True,
                             "type": "str",
