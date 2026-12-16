@@ -102,7 +102,7 @@ class Route_mapsTemplate(NetworkTemplate):
             ),
             "setval": (
                 "policy route-map {{route_map}} rule {{sequence}} "
-                "description '{{ description | replace(\"'\", \"\\\\'\") }}'"
+                "description '{{ description | replace(\"'\", \"'\\\\''\") }}'"
             ),
             "result": {
                 "route_maps": {
@@ -112,7 +112,7 @@ class Route_mapsTemplate(NetworkTemplate):
                             "{{sequence}}": {
                                 "sequence": "{{sequence}}",
                                 "description": (
-                                    "{{ (sq | replace(\"\\\\'\", \"'\") if sq is defined "
+                                    "{{ (sq | replace(\"\\\\\\\\\", \"\\\\\") | replace('\\\\\"', '\"') if sq is defined "
                                     "else (dq if dq is defined else bare)) | tojson }}"
                                 ),
                             },

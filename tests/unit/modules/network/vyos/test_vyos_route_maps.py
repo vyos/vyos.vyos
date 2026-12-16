@@ -134,11 +134,25 @@ class TestVyosRouteMapsModule(TestVyosModule):
                 state="merged",
             ),
         )
-        commands = ["set policy route-map test9 rule 1 description 'it\\'s a \\n test'"]
+        commands = ["set policy route-map test9 rule 1 description 'it'\\''s a \\n test'"]
         self.execute_module(changed=True, commands=commands)
 
+    def test_vyos_route_maps_description_escaped_idempotent(self):
+        set_module_args(
+            dict(
+                config=[
+                    dict(
+                        route_map="test9",
+                        entries=[dict(sequence=1, description="it's a \\n test")],
+                    ),
+                ],
+                state="merged",
+            ),
+        )
+        self.execute_module(changed=False, filename="vyos_route_maps_description_escaped.cfg")
+
     def test_vyos_route_maps_description_escaped_parsed(self):
-        running_config = "set policy route-map test9 rule 1 description 'it\\'s a \\n test'"
+        running_config = load_fixture("vyos_route_maps_description_escaped.cfg")
         set_module_args(dict(running_config=running_config, state="parsed"))
         result = self.execute_module(changed=False)
         self.assertEqual(
