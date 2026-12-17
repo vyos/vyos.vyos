@@ -504,7 +504,15 @@ class PrometheusTemplate(NetworkTemplate):
             "compval": "query_name",
             "setval": "service monitoring prometheus blackbox-exporter modules dns name {{ name }} query-name {{ query_name }}",
             "remval": "service monitoring prometheus blackbox-exporter modules dns name {{ name }} query-name",
-            "result": {"blackbox_exporter": {"modules": {"dns": {"{{ name | tojson }}": {"name": "{{ name | tojson }}", "query_name": "{{ value | tojson }}"}}}}},
+            "result": {
+                "blackbox_exporter": {
+                    "modules": {
+                        "dns": {
+                            "{{ name | tojson }}": {"name": "{{ name | tojson }}", "query_name": "{{ value | tojson }}"},
+                        },
+                    },
+                },
+            },
         },
         # set service monitoring prometheus blackbox-exporter modules dns name <name> query-type <value>
         {
@@ -528,7 +536,15 @@ class PrometheusTemplate(NetworkTemplate):
             "compval": "query_type",
             "setval": "service monitoring prometheus blackbox-exporter modules dns name {{ name }} query-type {{ query_type }}",
             "remval": "service monitoring prometheus blackbox-exporter modules dns name {{ name }} query-type",
-            "result": {"blackbox_exporter": {"modules": {"dns": {"{{ name | tojson }}": {"name": "{{ name | tojson }}", "query_type": "{{ value | tojson }}"}}}}},
+            "result": {
+                "blackbox_exporter": {
+                    "modules": {
+                        "dns": {
+                            "{{ name | tojson }}": {"name": "{{ name | tojson }}", "query_type": "{{ value | tojson }}"},
+                        },
+                    },
+                },
+            },
         },
         # set service monitoring prometheus blackbox-exporter modules dns name <name> timeout <value>
         {
@@ -576,7 +592,15 @@ class PrometheusTemplate(NetworkTemplate):
             "compval": "preferred_ip_protocol",
             "setval": "service monitoring prometheus blackbox-exporter modules dns name {{ name }} preferred-ip-protocol {{ preferred_ip_protocol }}",
             "remval": "service monitoring prometheus blackbox-exporter modules dns name {{ name }} preferred-ip-protocol",
-            "result": {"blackbox_exporter": {"modules": {"dns": {"{{ name | tojson }}": {"name": "{{ name | tojson }}", "preferred_ip_protocol": "{{ value | tojson }}"}}}}},
+            "result": {
+                "blackbox_exporter": {
+                    "modules": {
+                        "dns": {
+                            "{{ name | tojson }}": {"name": "{{ name | tojson }}", "preferred_ip_protocol": "{{ value | tojson }}"},
+                        },
+                    },
+                },
+            },
         },
         # set service monitoring prometheus blackbox-exporter modules dns name <name> ip-protocol-fallback
         {
@@ -599,7 +623,15 @@ class PrometheusTemplate(NetworkTemplate):
             "compval": "ip_protocol_fallback",
             "setval": "service monitoring prometheus blackbox-exporter modules dns name {{ name }} ip-protocol-fallback",
             "remval": "service monitoring prometheus blackbox-exporter modules dns name {{ name }} ip-protocol-fallback",
-            "result": {"blackbox_exporter": {"modules": {"dns": {"{{ name | tojson }}": {"name": "{{ name | tojson }}", "ip_protocol_fallback": "{{ True }}"}}}}},
+            "result": {
+                "blackbox_exporter": {
+                    "modules": {
+                        "dns": {
+                            "{{ name | tojson }}": {"name": "{{ name | tojson }}", "ip_protocol_fallback": "{{ True }}"},
+                        },
+                    },
+                },
+            },
         },
         # set service monitoring prometheus blackbox-exporter modules dns name <name>  (any other line of the module)
         {
@@ -668,7 +700,15 @@ class PrometheusTemplate(NetworkTemplate):
             "compval": "preferred_ip_protocol",
             "setval": "service monitoring prometheus blackbox-exporter modules icmp name {{ name }} preferred-ip-protocol {{ preferred_ip_protocol }}",
             "remval": "service monitoring prometheus blackbox-exporter modules icmp name {{ name }} preferred-ip-protocol",
-            "result": {"blackbox_exporter": {"modules": {"icmp": {"{{ name | tojson }}": {"name": "{{ name | tojson }}", "preferred_ip_protocol": "{{ value | tojson }}"}}}}},
+            "result": {
+                "blackbox_exporter": {
+                    "modules": {
+                        "icmp": {
+                            "{{ name | tojson }}": {"name": "{{ name | tojson }}", "preferred_ip_protocol": "{{ value | tojson }}"},
+                        },
+                    },
+                },
+            },
         },
         # set service monitoring prometheus blackbox-exporter modules icmp name <name> ip-protocol-fallback
         {
@@ -691,7 +731,15 @@ class PrometheusTemplate(NetworkTemplate):
             "compval": "ip_protocol_fallback",
             "setval": "service monitoring prometheus blackbox-exporter modules icmp name {{ name }} ip-protocol-fallback",
             "remval": "service monitoring prometheus blackbox-exporter modules icmp name {{ name }} ip-protocol-fallback",
-            "result": {"blackbox_exporter": {"modules": {"icmp": {"{{ name | tojson }}": {"name": "{{ name | tojson }}", "ip_protocol_fallback": "{{ True }}"}}}}},
+            "result": {
+                "blackbox_exporter": {
+                    "modules": {
+                        "icmp": {
+                            "{{ name | tojson }}": {"name": "{{ name | tojson }}", "ip_protocol_fallback": "{{ True }}"},
+                        },
+                    },
+                },
+            },
         },
         # set service monitoring prometheus blackbox-exporter modules icmp name <name>  (any other line of the module)
         {
