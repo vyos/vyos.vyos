@@ -137,7 +137,7 @@ class Prometheus(ResourceModule):
     def _compare_modules(self, kind, want, have, merge):
         """Compare the blackbox modules of one kind, one module at a time by name."""
         node = "blackbox_exporter." + kind
-        wants = {m["name"]: m for m in (want.get("modules") or {}).get(kind) or []}
+        wants = self._index_modules(kind, (want.get("modules") or {}).get(kind) or [])
         haves = {m["name"]: m for m in (have.get("modules") or {}).get(kind) or []}
         for name, wentry in sorted(wants.items()):
             hentry = haves.get(name)
@@ -153,6 +153,23 @@ class Prometheus(ResourceModule):
         if not merge:
             for name in sorted(set(haves) - set(wants)):
                 self.addcmd({"name": name}, node, True)
+
+    def _index_modules(self, kind, entries):
+        """Index the requested modules of one kind by name; empty or repeated names fail."""
+        index = {}
+        for entry in entries:
+            name = entry.get("name")
+            if not name:
+                self._module.fail_json(
+                    msg="blackbox_exporter modules %s: every entry needs a non-empty name" % kind,
+                )
+            if name in index:
+                self._module.fail_json(
+                    msg="blackbox_exporter modules %s: name %s is given more than once"
+                    % (kind, name),
+                )
+            index[name] = entry
+        return index
 
     @staticmethod
     def _nest(path, value):

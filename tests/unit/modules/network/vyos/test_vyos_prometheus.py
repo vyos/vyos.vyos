@@ -301,3 +301,37 @@ class TestVyosPrometheusModule(TestVyosModule):
                 ),
             ),
         )
+
+    def test_vyos_prometheus_module_name_empty(self):
+        set_module_args(
+            dict(
+                config=dict(
+                    blackbox_exporter=dict(modules=dict(dns=[dict(name="", timeout=3)])),
+                ),
+                state="merged",
+            ),
+        )
+        result = self.execute_module(failed=True)
+        self.assertEqual(
+            result["msg"],
+            "blackbox_exporter modules dns: every entry needs a non-empty name",
+        )
+
+    def test_vyos_prometheus_module_name_repeated(self):
+        set_module_args(
+            dict(
+                config=dict(
+                    blackbox_exporter=dict(
+                        modules=dict(
+                            icmp=[dict(name="ping", timeout=3), dict(name="ping", timeout=5)],
+                        ),
+                    ),
+                ),
+                state="replaced",
+            ),
+        )
+        result = self.execute_module(failed=True)
+        self.assertEqual(
+            result["msg"],
+            "blackbox_exporter modules icmp: name ping is given more than once",
+        )

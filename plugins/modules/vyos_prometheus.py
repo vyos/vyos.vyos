@@ -33,7 +33,9 @@ notes:
     I(state=overridden), the whole configuration is replaced by the one given, so exporters
     that are not listed are deleted; I(state=deleted) removes all of it.
   - An exporter is enabled when it is listed with I(enable=true) or with any option. With
-    I(enable=false) the exporter is deleted in every state, and its other options are ignored.
+    I(enable=false) its other options are ignored, and I(state=merged), I(state=replaced) and
+    I(state=overridden) delete the exporter if it is configured. I(state=rendered) has no device
+    configuration to compare with, so it returns no command for a disabled exporter.
   - VyOS requires a I(query_name) for every DNS module, and the VPP exporter needs the
     dataplane to be configured. The module leaves these checks to VyOS, which rejects such a
     configuration at commit.

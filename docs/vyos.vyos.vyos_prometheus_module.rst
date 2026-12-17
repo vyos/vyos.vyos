@@ -1039,7 +1039,7 @@ Notes
    - Written against the VyOS 1.5.2 CLI schema (rolling).
    - This module works with connection ``network_cli``.
    - The Prometheus configuration is a single resource. With *state=replaced* and *state=overridden*, the whole configuration is replaced by the one given, so exporters that are not listed are deleted; *state=deleted* removes all of it.
-   - An exporter is enabled when it is listed with *enable=true* or with any option. With *enable=false* the exporter is deleted in every state, and its other options are ignored.
+   - An exporter is enabled when it is listed with *enable=true* or with any option. With *enable=false* its other options are ignored, and *state=merged*, *state=replaced* and *state=overridden* delete the exporter if it is configured. *state=rendered* has no device configuration to compare with, so it returns no command for a disabled exporter.
    - VyOS requires a *query_name* for every DNS module, and the VPP exporter needs the dataplane to be configured. The module leaves these checks to VyOS, which rejects such a configuration at commit.
    - When not configured, VyOS uses the ports ``9100`` (node), ``9342`` (FRR), ``9115`` (blackbox) and ``9482`` (VPP), and its own defaults for the other options; the module reports only configured values.
    - For more information on using Ansible to manage network devices see the :ref:`Ansible Network Guide <network_guide>`
