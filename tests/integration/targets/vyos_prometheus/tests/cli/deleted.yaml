@@ -1,0 +1,31 @@
+---
+- debug:
+    msg: START vyos_prometheus deleted integration tests on connection={{ ansible_connection }}
+
+- include_tasks: _remove_config.yaml
+
+- include_tasks: _populate_config.yaml
+
+- block:
+    - name: Delete all Prometheus configuration
+      register: result
+      vyos.vyos.vyos_prometheus: &id001
+        state: deleted
+
+    - assert:
+        that:
+          - result.changed == true
+          - result.commands == deleted.commands
+          - result.after == {}
+
+    - name: Delete all Prometheus configuration (IDEMPOTENT)
+      register: result
+      vyos.vyos.vyos_prometheus: *id001
+
+    - name: Assert that the previous task was idempotent
+      assert:
+        that:
+          - result['changed'] == false
+
+  always:
+    - include_tasks: _remove_config.yaml
