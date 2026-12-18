@@ -64,3 +64,17 @@ class TestVyosCliconfDeviceInfo(TestVyosModule):
         info = self.device_info("cliconf_show_version_unexpected.cfg")
         self.assertNotIn("network_os_version", info)
         self.assertNotIn("network_os_major_version", info)
+
+    def test_partial_reply_is_not_cached(self):
+        replies = [
+            load_fixture("cliconf_show_version_unexpected.cfg"),
+            load_fixture("cliconf_show_version_1_4.cfg"),
+        ]
+        cliconf = Cliconf(MagicMock())
+        cliconf.get = MagicMock(
+            side_effect=lambda command: replies.pop(0) if command == "show version" else "vyos",
+        )
+        self.assertNotIn("network_os_major_version", cliconf.get_device_info())
+        self.assertEqual(cliconf.get_device_info()["network_os_major_version"], "1.4")
+        self.assertEqual(cliconf.get_device_info()["network_os_major_version"], "1.4")
+        self.assertEqual(replies, [])

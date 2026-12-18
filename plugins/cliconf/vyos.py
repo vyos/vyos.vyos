@@ -96,6 +96,9 @@ class Cliconf(CliconfBase):
                 errors="surrogate_or_strict",
             ).strip()
 
+            # A reply without the version may be transient: return it, but ask the device again next time.
+            if "network_os_major_version" not in device_info:
+                return device_info
             self._device_info = device_info
 
         return self._device_info
