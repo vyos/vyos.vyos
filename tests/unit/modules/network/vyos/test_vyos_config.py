@@ -589,6 +589,30 @@ class TestVyosConfigModule(TestVyosModule):
         diff = self.cliconf_obj.get_diff(candidate, running)
         self.assertEqual(diff["config_diff"], [candidate])
 
+    def test_vyos_config_match_line_keeps_a_set_after_a_delete_of_its_value(self):
+        running = "set interfaces ethernet eth0 address '1.2.3.4/24'"
+        for value in ('"1.2.3.4/24"', "'1.2.3.4/24'", "1.2.3.4/24"):
+            candidate = [
+                "delete interfaces ethernet eth0 address",
+                "set interfaces ethernet eth0 address " + value,
+            ]
+            diff = self.cliconf_obj.get_diff("\n".join(candidate), running)
+            self.assertEqual(diff["config_diff"], candidate, value)
+
+    def test_vyos_config_match_line_keeps_a_delete_after_a_set_of_its_value(self):
+        running = "set system domain-search 'example.com.au'"
+        candidate = [
+            "set system domain-search example.com",
+            "delete system domain-search example.com",
+        ]
+        diff = self.cliconf_obj.get_diff("\n".join(candidate), running)
+        self.assertEqual(diff["config_diff"], candidate)
+
+    def test_vyos_config_match_line_skips_a_delete_of_an_absent_value(self):
+        running = "set system domain-search 'example.com.au'"
+        diff = self.cliconf_obj.get_diff("delete system domain-search example.com", running)
+        self.assertEqual(diff["config_diff"], [])
+
     def test_vyos_config_match_line_unmatched_quotes_parse_in_linear_time(self):
         candidate = 'set interfaces ethernet eth0 description "' + '\\"' * 50000
         diff = self.cliconf_obj.get_diff(candidate, self.running_config)

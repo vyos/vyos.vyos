@@ -394,34 +394,35 @@ class Cliconf(CliconfBase):
             return diff
 
         # running config quotes values with single quotes, candidates may use either
-        running_words = [_config_words(str(c)) for c in running.splitlines()]
-        running_commands = {" ".join(words) for words in running_words}
+        # The configuration as it stands after the candidate lines seen so far, so a line is
+        # compared with what the earlier lines leave, not only with the running configuration.
+        state = [_config_words(str(c)) for c in running.splitlines()]
+        have_running = bool(state)
 
         updates = list()
-        visited = set()
 
         for line in candidate_commands:
             words = _config_words(str(line))
-            item = " ".join(words)
 
             if not words or words[0] not in ("set", "delete"):
                 raise ValueError("line must start with either `set` or `delete`")
 
-            elif words[0] == "set" and item not in running_commands:
+            elif words[0] == "set":
+                # joined, so an unquoted value with spaces (from the brace format) still matches
+                if " ".join(words) not in {" ".join(entry) for entry in state}:
+                    updates.append(line)
+                    state.append(words)
+
+            elif not have_running:
                 updates.append(line)
 
-            elif words[0] == "delete":
-
-                if not running_words:
+            else:
+                # match whole words, so a quoted value 'foo-' does not match 'foo- bar'
+                words = ("set",) + words[1:]
+                kept = [entry for entry in state if entry[: len(words)] != words]
+                if len(kept) < len(state):
                     updates.append(line)
-                else:
-                    # match whole words, so a quoted value 'foo-' does not match 'foo- bar'
-                    words = ("set",) + words[1:]
-
-                    for entry in running_words:
-                        if entry[: len(words)] == words and line not in visited:
-                            updates.append(line)
-                            visited.add(line)
+                    state = kept
 
         diff["config_diff"] = list(updates)
         return diff
