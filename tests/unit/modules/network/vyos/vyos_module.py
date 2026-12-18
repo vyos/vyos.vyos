@@ -41,7 +41,7 @@ def load_fixture(name):
     if path in fixture_data:
         return fixture_data[path]
 
-    with open(path) as f:
+    with open(path, encoding="utf-8") as f:
         data = f.read()
 
     try:
