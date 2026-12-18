@@ -153,10 +153,35 @@ class Static_routes(ConfigBase):
             for r in routes:
                 h_item = self.search_route_in_have(have, r["dest"])
                 if self.state in ("merged", "rendered"):
-                    commands.extend(self._state_merged(want=r, have=h_item))
+                    commands.extend(
+                        self._state_merged(want=self._drop_present_hops(r, h_item), have=h_item),
+                    )
                 elif self.state == "replaced":
                     commands.extend(self._state_replaced(want=r, have=h_item))
         return commands
+
+    @staticmethod
+    def _drop_present_hops(want, have):
+        """
+        For merged: drop the requested next hops that the device already has with the same
+        values, even when the device hop has more attributes (a gateway hop with an interface).
+        Merged leaves those extra attributes alone, so the hop needs no command.
+        """
+        have_hops = (have or {}).get("next_hops") or []
+        want_hops = want.get("next_hops")
+        if not want_hops or not have_hops:
+            return want
+        hops = [
+            hop
+            for hop in want_hops
+            if not any(
+                # same hop: same gateway, or both interface-only
+                have_hop.get("forward_router_address") == hop.get("forward_router_address")
+                and all(have_hop.get(k) == v for k, v in remove_empties(hop).items())
+                for have_hop in have_hops
+            )
+        ]
+        return dict(want, next_hops=hops)
 
     def search_route_in_have(self, have, want_dest):
         """
@@ -202,7 +227,7 @@ class Static_routes(ConfigBase):
         for r in routes:
             route_in_want = self.search_route_in_have(want, r["dest"])
             if not route_in_want:
-                commands.append(self._compute_command(r["dest"], remove=True))
+                commands.extend(self._delete_route_commands(r))
         routes = self._get_routes(want)
         for r in routes:
             route_in_have = self.search_route_in_have(have, r["dest"])
@@ -238,13 +263,13 @@ class Static_routes(ConfigBase):
                     af = w["address_families"]
                     for item in af:
                         if self.afi_in_have(have, item):
-                            commands.append(self._compute_command(afi=item["afi"], remove=True))
+                            commands.extend(self._delete_afi_commands(have, item["afi"]))
         else:
             routes = self._get_routes(have)
             if self._is_ip_route_exist(routes):
-                commands.append(self._compute_command(afi="ipv4", remove=True))
+                commands.extend(self._delete_afi_commands(have, "ipv4"))
             if self._is_ip_route_exist(routes, "route6"):
-                commands.append(self._compute_command(afi="ipv6", remove=True))
+                commands.extend(self._delete_afi_commands(have, "ipv6"))
         return commands
 
     def _render_set_commands(self, want):
@@ -259,7 +284,10 @@ class Static_routes(ConfigBase):
         for key, value in want.items():
             if value:
                 if key == "dest":
-                    commands.append(self._compute_command(dest=want["dest"]))
+                    # Before 1.4 interface-only hops live under interface-route, so an empty
+                    # route node would be left behind when the route is deleted.
+                    if not self._is_legacy() or self._route_trees(remove_empties(want))[0]:
+                        commands.append(self._compute_command(dest=want["dest"]))
                 elif key == "blackhole_config":
                     commands.extend(self._add_blackhole(key, want, have))
 
@@ -331,21 +359,15 @@ class Static_routes(ConfigBase):
                         )
                     elif element == "enabled" and not hop[element]:
                         commands.append(
-                            self._compute_command(
-                                dest=want["dest"],
-                                key="next-hop",
-                                attrib=hop["forward_router_address"],
-                                value="disable",
-                                opr=opr,
-                            ),
+                            self._hop_attrib_command(want["dest"], hop, "", "disable", opr=opr),
                         )
                     elif element == "admin_distance":
                         commands.append(
-                            self._compute_command(
-                                dest=want["dest"],
-                                key="next-hop",
-                                attrib=hop["forward_router_address"] + " " + "distance",
-                                value=str(hop[element]),
+                            self._hop_attrib_command(
+                                want["dest"],
+                                hop,
+                                " distance",
+                                str(hop[element]),
                                 opr=opr,
                             ),
                         )
@@ -358,7 +380,7 @@ class Static_routes(ConfigBase):
                                 key="next-hop-interface",
                                 value=hop[element],
                                 opr=opr,
-                            ).replace("route", "interface-route"),
+                            ).replace("route", "interface-route", 1),
                         )
                     elif element == "interface" and LooseVersion(
                         get_os_version(self._module),
@@ -439,21 +461,15 @@ class Static_routes(ConfigBase):
                         )
                     elif element == "enabled":
                         commands.append(
-                            self._compute_command(
-                                dest=want["dest"],
-                                key="next-hop",
-                                attrib=hop["forward_router_address"],
-                                value="disable",
-                                remove=True,
-                            ),
+                            self._hop_attrib_command(want["dest"], hop, "", "disable", remove=True),
                         )
                     elif element == "admin_distance":
                         commands.append(
-                            self._compute_command(
-                                dest=want["dest"],
-                                key="next-hop",
-                                attrib=hop["forward_router_address"] + " " + "distance",
-                                value=str(hop[element]),
+                            self._hop_attrib_command(
+                                want["dest"],
+                                hop,
+                                " distance",
+                                str(hop[element]),
                                 remove=True,
                             ),
                         )
@@ -466,7 +482,7 @@ class Static_routes(ConfigBase):
                                 key="next-hop-interface",
                                 value=hop[element],
                                 remove=True,
-                            ).replace("route", "interface-route"),
+                            ).replace("route", "interface-route", 1),
                         )
                     elif element == "interface" and LooseVersion(
                         get_os_version(self._module),
@@ -494,7 +510,7 @@ class Static_routes(ConfigBase):
         want_nh = want.get("next_hops") or []
         # delete static route operation per destination
         if not opr and not want_nh:
-            commands.append(self._compute_command(dest=want["dest"], remove=True))
+            commands.extend(self._delete_route_commands(have))
 
         else:
             temp_have_next_hops = have.pop("next_hops", None)
@@ -512,6 +528,83 @@ class Static_routes(ConfigBase):
                         if key == "blackhole_config":
                             commands.extend(self._add_blackhole(key, want, have))
         return commands
+
+    def _is_legacy(self):
+        return LooseVersion(get_os_version(self._module)) < LooseVersion("1.4")
+
+    @staticmethod
+    def _route_trees(route):
+        has_route = bool(route.get("blackhole_config"))
+        has_iface = False
+        for hop in route.get("next_hops") or []:
+            if hop.get("forward_router_address"):
+                has_route = True
+            if hop.get("interface"):
+                has_iface = True
+        if not has_route and not has_iface:
+            has_route = True
+        return has_route, has_iface
+
+    def _delete_route_commands(self, route):
+        cmd = self._compute_command(route["dest"], remove=True)
+        if not self._is_legacy():
+            return [cmd]
+        has_route, has_iface = self._route_trees(route)
+        cmds = []
+        if has_route:
+            cmds.append(cmd)
+        if has_iface:
+            cmds.append(cmd.replace("route", "interface-route", 1))
+        return cmds
+
+    def _delete_afi_commands(self, have, afi):
+        cmd = self._compute_command(afi=afi, remove=True)
+        if not self._is_legacy():
+            return [cmd]
+        has_route = False
+        has_iface = False
+        for entry in have or []:
+            for af in entry.get("address_families") or []:
+                if af.get("afi") == afi:
+                    for route in af.get("routes") or []:
+                        r_route, r_iface = self._route_trees(route)
+                        has_route = has_route or r_route
+                        has_iface = has_iface or r_iface
+        cmds = []
+        if has_route or not has_iface:
+            cmds.append(cmd)
+        if has_iface:
+            cmds.append(cmd.replace("route", "interface-route", 1))
+        return cmds
+
+    def _hop_attrib_command(self, dest, hop, attrib, value, **kwargs):
+        """
+        Build the command for an attribute (distance/disable) of a next hop, addressing
+        the hop by its gateway address or, for interface-only hops, by its interface.
+        """
+        if hop.get("forward_router_address"):
+            return self._compute_command(
+                dest=dest,
+                key="next-hop",
+                attrib=hop["forward_router_address"] + attrib,
+                value=value,
+                **kwargs,
+            )
+        if LooseVersion(get_os_version(self._module)) < LooseVersion("1.4"):
+            return self._compute_command(
+                dest=dest,
+                key="next-hop-interface",
+                attrib=hop["interface"] + attrib,
+                value=value,
+                **kwargs,
+            ).replace("route", "interface-route", 1)
+        return self._compute_command(
+            dest=dest,
+            key="interface",
+            attrib=hop["interface"] + attrib,
+            value=value,
+            **kwargs,
+        )
 
     def _compute_command(
         self,
