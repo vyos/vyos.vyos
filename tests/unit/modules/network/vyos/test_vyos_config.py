@@ -495,6 +495,129 @@ class TestVyosConfigModule(TestVyosModule):
         )
         self.assertIn("set system host-name foo", response["config_diff"])
 
+    def test_vyos_config_match_line_double_quoted_value_is_idempotent(self):
+        """
+        The running config shows values in single quotes; a candidate line
+        using double quotes for the same value must not be reported as a change.
+        """
+        candidate = 'set interfaces ethernet eth0 description "test string"'
+        diff = self.cliconf_obj.get_diff(candidate, self.running_config)
+        self.assertEqual(diff["config_diff"], [])
+
+    def test_vyos_config_match_line_delete_does_not_match_value_prefix(self):
+        """
+        A delete must only match a running node or value as a whole word:
+        address 1.2.3.4 is not the configured 1.2.3.4/24, and eth0 is not eth00.
+        """
+        candidate = "\n".join(
+            [
+                "delete interfaces ethernet eth0 address 1.2.3.4",
+                "delete interfaces ethernet eth1 address '6.7.8.9/24'",
+                "delete interfaces ethernet eth",
+            ],
+        )
+        diff = self.cliconf_obj.get_diff(candidate, self.running_config)
+        self.assertEqual(
+            diff["config_diff"],
+            ["delete interfaces ethernet eth1 address '6.7.8.9/24'"],
+        )
+
+    def test_vyos_config_match_line_delete_does_not_match_quoted_value_prefix(self):
+        running = "set interfaces ethernet eth0 description 'foo- bar'"
+        candidate = "delete interfaces ethernet eth0 description 'foo-'"
+        diff = self.cliconf_obj.get_diff(candidate, running)
+        self.assertEqual(diff["config_diff"], [])
+
+    def test_vyos_config_match_line_keeps_double_quote_inside_value(self):
+        running = "set interfaces ethernet eth0 description 'ab'"
+        candidate = "set interfaces ethernet eth0 description 'a\"b'"
+        diff = self.cliconf_obj.get_diff(candidate, running)
+        self.assertEqual(diff["config_diff"], [candidate])
+
+    def test_vyos_config_match_line_keeps_backslash_in_single_quotes(self):
+        running = r"set interfaces ethernet eth0 description 'fo\o'"
+        candidate = "set interfaces ethernet eth0 description 'foo'"
+        diff = self.cliconf_obj.get_diff(candidate, running)
+        self.assertEqual(diff["config_diff"], [candidate])
+
+    def test_vyos_config_match_line_matches_escaped_backslash_in_double_quotes(self):
+        running = r"set interfaces ethernet eth0 description 'fo\o'"
+        candidate = r'set interfaces ethernet eth0 description "fo\\o"'
+        diff = self.cliconf_obj.get_diff(candidate, running)
+        self.assertEqual(diff["config_diff"], [])
+
+    def test_vyos_config_match_line_joins_adjacent_quoted_and_bare_spans(self):
+        """
+        Adjacent quoted and bare spans form one word, as in the shell:
+        'foo'bar is foobar, not the configured 'foo bar'.
+        """
+        running = "set interfaces ethernet eth0 description 'foo bar'"
+        candidate = "set interfaces ethernet eth0 description 'foo'bar"
+        diff = self.cliconf_obj.get_diff(candidate, running)
+        self.assertEqual(diff["config_diff"], [candidate])
+        candidate = "set interfaces ethernet eth0 description foo' 'bar"
+        diff = self.cliconf_obj.get_diff(candidate, running)
+        self.assertEqual(diff["config_diff"], [])
+
+    def test_vyos_config_match_line_unquoted_backslash_escapes(self):
+        """
+        Outside quotes a backslash escapes the next character, as in the
+        configuration shell: "fo"\\o and fo\\o both set foo, not fo\\o.
+        """
+        running = r"set interfaces ethernet eth0 description 'fo\o'"
+        for candidate in (
+            r'set interfaces ethernet eth0 description "fo"\o',
+            r"set interfaces ethernet eth0 description fo\o",
+        ):
+            diff = self.cliconf_obj.get_diff(candidate, running)
+            self.assertEqual(diff["config_diff"], [candidate])
+
+    def test_vyos_config_match_line_unescapes_dollar_and_backtick_in_double_quotes(self):
+        """
+        Inside double quotes the shell drops the backslash before $ and `,
+        so "cost\\$5" sets cost$5, not the configured cost\\$5.
+        """
+        for char in "$`":
+            running = "set interfaces ethernet eth0 description 'cost\\%s5'" % char
+            candidate = 'set interfaces ethernet eth0 description "cost\\%s5"' % char
+            diff = self.cliconf_obj.get_diff(candidate, running)
+            self.assertEqual(diff["config_diff"], [candidate])
+
+    def test_vyos_config_match_line_keeps_non_breaking_space_in_word(self):
+        running = "set interfaces ethernet eth0 description 'a b'"
+        candidate = "set interfaces ethernet eth0 description a\u00a0b"
+        diff = self.cliconf_obj.get_diff(candidate, running)
+        self.assertEqual(diff["config_diff"], [candidate])
+
+    def test_vyos_config_match_line_keeps_a_set_after_a_delete_of_its_value(self):
+        running = "set interfaces ethernet eth0 address '1.2.3.4/24'"
+        for value in ('"1.2.3.4/24"', "'1.2.3.4/24'", "1.2.3.4/24"):
+            candidate = [
+                "delete interfaces ethernet eth0 address",
+                "set interfaces ethernet eth0 address " + value,
+            ]
+            diff = self.cliconf_obj.get_diff("\n".join(candidate), running)
+            self.assertEqual(diff["config_diff"], candidate, value)
+
+    def test_vyos_config_match_line_keeps_a_delete_after_a_set_of_its_value(self):
+        running = "set system domain-search 'example.com.au'"
+        candidate = [
+            "set system domain-search example.com",
+            "delete system domain-search example.com",
+        ]
+        diff = self.cliconf_obj.get_diff("\n".join(candidate), running)
+        self.assertEqual(diff["config_diff"], candidate)
+
+    def test_vyos_config_match_line_skips_a_delete_of_an_absent_value(self):
+        running = "set system domain-search 'example.com.au'"
+        diff = self.cliconf_obj.get_diff("delete system domain-search example.com", running)
+        self.assertEqual(diff["config_diff"], [])
+
+    def test_vyos_config_match_line_unmatched_quotes_parse_in_linear_time(self):
+        candidate = 'set interfaces ethernet eth0 description "' + '\\"' * 50000
+        diff = self.cliconf_obj.get_diff(candidate, self.running_config)
+        self.assertEqual(diff["config_diff"], [candidate])
+
     def test_vyos_config_match_line_ignores_comment_and_blank_lines(self):
         """
         A src/lines candidate containing comment or blank lines must not

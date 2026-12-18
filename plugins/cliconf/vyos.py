@@ -59,6 +59,63 @@ from ansible_collections.ansible.netcommon.plugins.module_utils.network.common.u
 from ansible_collections.vyos.vyos.plugins.cliconf_utils.vyosconf import VyosConf
 
 
+def _config_words(line):
+    """Split a config line into words the way the configuration shell does.
+
+    Single quotes keep backslashes literal; double quotes unescape only \\", \\\\, \\$ and \\`;
+    an unquoted backslash escapes the next character. Spans with no whitespace between
+    them form one word, so 'foo'bar is foobar. An unmatched quote is kept as text.
+    """
+    words = []
+    word = None
+    # after an unmatched quote, later quotes of that kind are text too, so the scan stays one pass
+    no_single = no_double = False
+    i, n = 0, len(line)
+    while i < n:
+        c = line[i]
+        # only the shell's separators; other Unicode whitespace stays inside the word
+        if c in " \t\n":
+            if word is not None:
+                words.append(word)
+                word = None
+            i += 1
+            continue
+        if word is None:
+            word = ""
+        if c == "'" and not no_single:
+            start = i + 1
+            close = line.find("'", start)
+            if close != -1:
+                word += line[start:close]
+                i = close + 1
+                continue
+            no_single = True
+        elif c == '"' and not no_double:
+            j, span = i + 1, []
+            while j < n and line[j] != '"':
+                if line[j] == "\\" and j + 1 < n:
+                    nxt = line[j + 1]
+                    span.append(nxt if nxt in '"\\$`' else "\\" + nxt)
+                    j += 2
+                else:
+                    span.append(line[j])
+                    j += 1
+            if j < n:
+                word += "".join(span)
+                i = j + 1
+                continue
+            no_double = True
+        elif c == "\\" and i + 1 < n:
+            word += line[i + 1]
+            i += 2
+            continue
+        word += c
+        i += 1
+    if word is not None:
+        words.append(word)
+    return tuple(words)
+
+
 class Cliconf(CliconfBase):
     __rpc__ = CliconfBase.__rpc__ + [
         "commit",
@@ -336,31 +393,36 @@ class Cliconf(CliconfBase):
                     )
             return diff
 
-        running_commands = [str(c).replace("'", "") for c in running.splitlines()]
+        # running config quotes values with single quotes, candidates may use either
+        # The configuration as it stands after the candidate lines seen so far, so a line is
+        # compared with what the earlier lines leave, not only with the running configuration.
+        state = [_config_words(str(c)) for c in running.splitlines()]
+        have_running = bool(state)
 
         updates = list()
-        visited = set()
 
         for line in candidate_commands:
-            item = str(line).replace("'", "")
+            words = _config_words(str(line))
 
-            if not item.startswith("set") and not item.startswith("delete"):
+            if not words or words[0] not in ("set", "delete"):
                 raise ValueError("line must start with either `set` or `delete`")
 
-            elif item.startswith("set") and item not in running_commands:
+            elif words[0] == "set":
+                # joined, so an unquoted value with spaces (from the brace format) still matches
+                if " ".join(words) not in {" ".join(entry) for entry in state}:
+                    updates.append(line)
+                    state.append(words)
+
+            elif not have_running:
                 updates.append(line)
 
-            elif item.startswith("delete"):
-
-                if not running_commands:
+            else:
+                # match whole words, so a quoted value 'foo-' does not match 'foo- bar'
+                words = ("set",) + words[1:]
+                kept = [entry for entry in state if entry[: len(words)] != words]
+                if len(kept) < len(state):
                     updates.append(line)
-                else:
-                    item = re.sub(r"delete", "set", item)
-
-                    for entry in running_commands:
-                        if re.match(rf"^{re.escape(item)}\b", entry) and line not in visited:
-                            updates.append(line)
-                            visited.add(line)
+                    state = kept
 
         diff["config_diff"] = list(updates)
         return diff
