@@ -161,7 +161,7 @@ class TestVyosRouteMapsModule(TestVyosModule):
         )
 
     def test_vyos_route_maps_description_non_ascii_parsed(self):
-        running_config = "set policy route-map test9 rule 1 description 'caf\u00e9 \U0001f680'"
+        running_config = load_fixture("vyos_route_maps_description_non_ascii.cfg")
         set_module_args(dict(running_config=running_config, state="parsed"))
         result = self.execute_module(changed=False)
         self.assertEqual(result["parsed"][0]["entries"][0]["description"], "caf\u00e9 \U0001f680")
