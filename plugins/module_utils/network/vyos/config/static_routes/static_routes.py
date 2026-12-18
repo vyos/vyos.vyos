@@ -153,10 +153,35 @@ class Static_routes(ConfigBase):
             for r in routes:
                 h_item = self.search_route_in_have(have, r["dest"])
                 if self.state in ("merged", "rendered"):
-                    commands.extend(self._state_merged(want=r, have=h_item))
+                    commands.extend(
+                        self._state_merged(want=self._drop_present_hops(r, h_item), have=h_item),
+                    )
                 elif self.state == "replaced":
                     commands.extend(self._state_replaced(want=r, have=h_item))
         return commands
+
+    @staticmethod
+    def _drop_present_hops(want, have):
+        """
+        For merged: drop the requested next hops that the device already has with the same
+        values, even when the device hop has more attributes (a gateway hop with an interface).
+        Merged leaves those extra attributes alone, so the hop needs no command.
+        """
+        have_hops = (have or {}).get("next_hops") or []
+        want_hops = want.get("next_hops")
+        if not want_hops or not have_hops:
+            return want
+        hops = [
+            hop
+            for hop in want_hops
+            if not any(
+                # same hop: same gateway, or both interface-only
+                have_hop.get("forward_router_address") == hop.get("forward_router_address")
+                and all(have_hop.get(k) == v for k, v in remove_empties(hop).items())
+                for have_hop in have_hops
+            )
+        ]
+        return dict(want, next_hops=hops)
 
     def search_route_in_have(self, have, want_dest):
         """
@@ -259,7 +284,10 @@ class Static_routes(ConfigBase):
         for key, value in want.items():
             if value:
                 if key == "dest":
-                    commands.append(self._compute_command(dest=want["dest"]))
+                    # Before 1.4 interface-only hops live under interface-route, so an empty
+                    # route node would be left behind when the route is deleted.
+                    if not self._is_legacy() or self._route_trees(remove_empties(want))[0]:
+                        commands.append(self._compute_command(dest=want["dest"]))
                 elif key == "blackhole_config":
                     commands.extend(self._add_blackhole(key, want, have))
 

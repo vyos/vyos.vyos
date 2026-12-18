@@ -399,3 +399,34 @@ class TestVyosStaticRoutesModule14(TestVyosModule):
             commands=["delete protocols static route"],
             filename="vyos_static_routes_interface_config.cfg",
         )
+
+    def test_vyos_static_routes_merged_gateway_hop_with_interface_idempotent(self):
+        route = dict(
+            dest="10.0.0.0/8",
+            next_hops=[dict(forward_router_address="192.0.2.1", admin_distance=10)],
+        )
+        set_module_args(
+            dict(
+                config=[dict(address_families=[dict(afi="ipv4", routes=[route])])],
+                state="merged",
+            ),
+        )
+        self.execute_module(
+            changed=False,
+            commands=[],
+            filename="vyos_static_routes_gateway_interface_config.cfg",
+        )
+
+    def test_vyos_static_routes_merged_interface_hop_not_taken_for_gateway_hop(self):
+        route = dict(dest="10.0.0.0/8", next_hops=[dict(interface="eth0")])
+        set_module_args(
+            dict(
+                config=[dict(address_families=[dict(afi="ipv4", routes=[route])])],
+                state="merged",
+            ),
+        )
+        self.execute_module(
+            changed=True,
+            commands=["set protocols static route 10.0.0.0/8 interface 'eth0'"],
+            filename="vyos_static_routes_gateway_interface_config.cfg",
+        )

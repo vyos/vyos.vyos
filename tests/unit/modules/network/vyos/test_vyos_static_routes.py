@@ -303,7 +303,6 @@ class TestVyosStaticRoutesModule(TestVyosModule):
             ),
         )
         commands = [
-            "set protocols static route 10.0.0.0/8",
             "set protocols static interface-route 10.0.0.0/8 next-hop-interface 'eth3'",
             "set protocols static interface-route 10.0.0.0/8 next-hop-interface eth3 distance '30'",
             "set protocols static interface-route 10.0.0.0/8 next-hop-interface 'eth4'",
@@ -337,7 +336,6 @@ class TestVyosStaticRoutesModule(TestVyosModule):
             sorted(result["rendered"]),
             sorted(
                 [
-                    "set protocols static route 10.0.0.0/8",
                     "set protocols static interface-route 10.0.0.0/8 next-hop-interface 'eth3'",
                     "set protocols static interface-route 10.0.0.0/8 next-hop-interface eth3 distance '30'",
                     "set protocols static interface-route 10.0.0.0/8 next-hop-interface 'eth4'",
@@ -360,7 +358,6 @@ class TestVyosStaticRoutesModule(TestVyosModule):
             sorted(result["rendered"]),
             sorted(
                 [
-                    "set protocols static route 10.0.0.0/8",
                     "set protocols static interface-route 10.0.0.0/8 next-hop-interface 'enproute0'",
                     "set protocols static interface-route 10.0.0.0/8 next-hop-interface enproute0 distance '5'",
                 ],
