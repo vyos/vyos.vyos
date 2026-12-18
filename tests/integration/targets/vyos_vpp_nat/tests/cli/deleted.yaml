@@ -1,0 +1,55 @@
+---
+- debug:
+    msg: START vyos_vpp_nat deleted integration tests on connection={{ ansible_connection }}
+
+- include_tasks: _remove_config.yaml
+
+- include_tasks: _populate_config.yaml
+
+- block:
+    - name: Delete the CGNAT section
+      register: result
+      vyos.vyos.vyos_vpp_nat: &id001
+        config:
+          cgnat: {}
+        state: deleted
+
+    - assert:
+        that:
+          - result.changed == true
+          - result.commands == deleted.section_commands
+          - result.after == {}
+
+    - name: Delete the CGNAT section (IDEMPOTENT)
+      register: result
+      vyos.vyos.vyos_vpp_nat: *id001
+
+    - name: Assert that the previous task was idempotent
+      assert:
+        that:
+          - result['changed'] == false
+
+    - include_tasks: _populate_config.yaml
+
+    - name: Delete all dataplane NAT configuration
+      register: result
+      vyos.vyos.vyos_vpp_nat: &id002
+        state: deleted
+
+    - assert:
+        that:
+          - result.changed == true
+          - result.commands == deleted.commands
+          - result.after == {}
+
+    - name: Delete all dataplane NAT configuration (IDEMPOTENT)
+      register: result
+      vyos.vyos.vyos_vpp_nat: *id002
+
+    - name: Assert that the previous task was idempotent
+      assert:
+        that:
+          - result['changed'] == false
+
+  always:
+    - include_tasks: _remove_config.yaml
