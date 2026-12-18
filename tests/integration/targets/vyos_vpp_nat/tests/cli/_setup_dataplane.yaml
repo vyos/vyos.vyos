@@ -1,0 +1,8 @@
+---
+- name: Enable the dataplane on the inside and outside interfaces
+  vyos.vyos.vyos_config:
+    lines:
+      - set vpp settings allow-unsupported-nics
+      - set vpp settings interface {{ vpp_nat_inside }}
+      - set vpp settings interface {{ vpp_nat_outside }}
+      - set vpp settings resource-allocation memory main-heap-size '1G'

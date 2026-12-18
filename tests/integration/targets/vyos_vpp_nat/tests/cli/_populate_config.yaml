@@ -1,0 +1,15 @@
+---
+- name: Populate the dataplane NAT configuration
+  vyos.vyos.vyos_config:
+    lines:
+      - set vpp nat cgnat exclude rule 10 local-address '100.64.0.10'
+      - set vpp nat cgnat exclude rule 10 local-port '22'
+      - set vpp nat cgnat exclude rule 10 protocol 'tcp'
+      - set vpp nat cgnat interface inside '{{ vpp_nat_inside }}'
+      - set vpp nat cgnat interface outside '{{ vpp_nat_outside }}'
+      - set vpp nat cgnat rule 10 description 'Subscribers'
+      - set vpp nat cgnat rule 10 inside-prefix '100.64.0.0/24'
+      - set vpp nat cgnat rule 10 outside-prefix '203.0.113.0/28'
+      - set vpp nat cgnat timeout udp '120'
+  vars:
+    ansible_connection: ansible.netcommon.network_cli

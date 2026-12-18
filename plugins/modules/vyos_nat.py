@@ -22,6 +22,8 @@ author:
 notes:
 - Tested against VyOS 1.4.3 and 1.5.0.
 - This module works with connection C(network_cli).
+- This module manages NAT in the kernel. NAT in the accelerated dataplane (VPP), configured
+  under C(vpp nat), is managed by the M(vyos.vyos.vyos_vpp_nat) module.
 options:
   config:
     description:

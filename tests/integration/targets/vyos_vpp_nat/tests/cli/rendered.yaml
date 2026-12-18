@@ -1,0 +1,33 @@
+---
+- debug:
+    msg: START vyos_vpp_nat rendered integration tests on connection={{ ansible_connection }}
+
+- name: Render the configuration as device commands
+  register: result
+  vyos.vyos.vyos_vpp_nat:
+    config: "{{ base }}"
+    state: rendered
+
+- assert:
+    that:
+      - result.changed == false
+      - result.rendered|symmetric_difference(merged.commands) == []
+
+- name: Reject an exclude rule description with a single quote
+  register: result
+  ignore_errors: true
+  vyos.vyos.vyos_vpp_nat:
+    config:
+      cgnat:
+        exclude:
+          rules:
+            - number: 10
+              local_address: 100.64.0.10
+              description: "operator's host"
+    state: rendered
+
+- assert:
+    that:
+      - result.failed == true
+      - "'single quote' in result.msg"
+      - result.rendered is not defined
