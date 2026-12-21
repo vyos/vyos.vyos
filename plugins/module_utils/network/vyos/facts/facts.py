@@ -81,6 +81,9 @@ from ansible_collections.vyos.vyos.plugins.module_utils.network.vyos.facts.ospfv
 from ansible_collections.vyos.vyos.plugins.module_utils.network.vyos.facts.prefix_lists.prefix_lists import (
     Prefix_listsFacts,
 )
+from ansible_collections.vyos.vyos.plugins.module_utils.network.vyos.facts.prometheus.prometheus import (
+    PrometheusFacts,
+)
 from ansible_collections.vyos.vyos.plugins.module_utils.network.vyos.facts.route_maps.route_maps import (
     Route_mapsFacts,
 )
@@ -124,6 +127,7 @@ FACT_RESOURCE_SUBSETS = dict(
     bgp_address_family=Bgp_address_familyFacts,
     route_maps=Route_mapsFacts,
     prefix_lists=Prefix_listsFacts,
+    prometheus=PrometheusFacts,
     logging_global=Logging_globalFacts,
     ntp_global=Ntp_globalFacts,
     nat=NatFacts,

@@ -1,0 +1,6 @@
+---
+minor_changes:
+  - vyos_prometheus - new resource module for the Prometheus metric exporters
+    (service monitoring prometheus) - the node, FRR, blackbox and VPP dataplane exporters,
+    their listen addresses, ports, VRFs and collector options, and the blackbox DNS and ICMP
+    probe modules.
