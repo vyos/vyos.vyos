@@ -34,6 +34,13 @@ from ansible_collections.vyos.vyos.plugins.module_utils.network.vyos.utils.versi
 from ansible_collections.vyos.vyos.plugins.module_utils.network.vyos.vyos import get_os_version
 
 
+# address-family settings belong to bgp_address_family: match the node in the command
+# path, so names and values that contain "address-family" are kept
+ADDRESS_FAMILY_LINE = re.compile(
+    r"^set protocols bgp (?:\d+ )?(?:(?:neighbor|peer-group) \S+ )?address-family\b",
+)
+
+
 class Bgp_globalFacts(object):
     """The vyos bgp_global facts class"""
 
@@ -61,20 +68,42 @@ class Bgp_globalFacts(object):
         if not data:
             data = self.get_device_data(connection)
 
+        group_lines = []
+        peer_groups = set()
         for resource in data.splitlines():
-            if "address-family" not in resource:
-                config_lines.append(re.sub("'", "", resource))
+            line = re.sub("'", "", resource)
+            match = re.match(r"^set protocols bgp peer-group (\S+)(.*)$", line)
+            if match:
+                # every peer group, also one with only address-family settings or none
+                peer_groups.add(match.group(1))
+            if ADDRESS_FAMILY_LINE.match(line):
+                continue
+            if match:
+                # parse peer-group definitions with the neighbor parsers, apart from the
+                # neighbors: a peer group and a neighbor may have the same name
+                group_lines.append("set protocols bgp neighbor " + "".join(match.groups()))
+            else:
+                config_lines.append(line)
 
         if LooseVersion(get_os_version(self._module)) >= LooseVersion("1.4"):
-            bgp_global_parser = Bgp_globalTemplate14(lines=config_lines, module=self._module)
+            template = Bgp_globalTemplate14
         else:
-            bgp_global_parser = Bgp_globalTemplate(lines=config_lines, module=self._module)
-
+            template = Bgp_globalTemplate
+        bgp_global_parser = template(lines=config_lines, module=self._module)
         objs = bgp_global_parser.parse()
 
-        if "neighbor" in objs:
-            objs["neighbor"] = list(objs["neighbor"].values())
-            objs["neighbor"] = sorted(objs["neighbor"], key=lambda k: k["address"])
+        groups = template(lines=group_lines, module=self._module).parse().get("neighbor", {})
+        for name in peer_groups:
+            # a group without global settings gets an entry of its own
+            groups.setdefault(name, {"address": name})["peer_group"] = True
+        neighbors = list(objs.get("neighbor", {}).values()) + list(groups.values())
+
+        if neighbors:
+            objs["neighbor"] = sorted(
+                neighbors,
+                key=lambda k: (k["address"], bool(k.get("peer_group"))),
+            )
+
         if "network" in objs:
             objs["network"] = sorted(objs["network"], key=lambda k: k["address"])
         if "aggregate_address" in objs:
