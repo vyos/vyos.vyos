@@ -443,6 +443,16 @@ def run(module, result):
     # create the candidate config object from the arguments
     candidate = get_candidate(module)
 
+    allow_password_change = module.params["allow_password_change"]
+    filtered = list()
+    if module.params["match"] == "line":
+        # filter before the diff: get_diff drops a delete covered by an earlier one, so
+        # filtering that earlier delete afterwards would lose the later delete too
+        lines = candidate.splitlines()
+        sanitize_config(lines, result, allow=allow_password_change)
+        filtered = result["filtered"]
+        candidate = "\n".join(lines)
+
     # create loadable config that includes only the configuration updates
     connection = get_connection(module)
     try:
@@ -456,8 +466,8 @@ def run(module, result):
 
     commands = response.get("config_diff")
 
-    allow_password_change = module.params["allow_password_change"]
     sanitize_config(commands, result, allow=allow_password_change)
+    result["filtered"] = filtered + result["filtered"]
 
     result["commands"] = commands
 

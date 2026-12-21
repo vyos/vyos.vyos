@@ -346,6 +346,34 @@ class TestVyosConfigModule(TestVyosModule):
         )
         self.assertNotIn("set system host-name foo", result["filtered"])
 
+    def test_vyos_config_match_line_filters_before_the_diff(self):
+        """
+        A filtered parent delete must not hide a later permitted child delete
+        that get_diff would otherwise drop as already covered.
+        """
+        running = "set system login user admin full-name 'Alice'"
+        self.conn.get_diff = MagicMock(
+            side_effect=lambda candidate, running, diff_match: self.cliconf_obj.get_diff(
+                candidate,
+                running,
+                diff_match=diff_match,
+            ),
+        )
+        set_module_args(
+            dict(
+                lines=[
+                    "delete system login user admin",
+                    "delete system login user admin full-name",
+                ],
+                config=running,
+            ),
+        )
+        result = self.execute_module(
+            changed=True,
+            commands=["delete system login user admin full-name"],
+        )
+        self.assertEqual(result["filtered"], ["delete system login user admin"])
+
     def test_vyos_config_match_enforce_refuses_ssh_deletion(self):
         """
         match=enforce must refuse to generate 'delete service ssh ...'
