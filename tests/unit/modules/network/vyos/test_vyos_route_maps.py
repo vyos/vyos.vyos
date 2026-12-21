@@ -160,6 +160,14 @@ class TestVyosRouteMapsModule(TestVyosModule):
             "it's a \\n test",
         )
 
+    def test_vyos_route_maps_description_tab_parsed(self):
+        """VyOS prints a tab as \\t and a backslash as \\\\, so a\\\\tb is not a tab."""
+        running_config = load_fixture("vyos_route_maps_description_tab.cfg")
+        set_module_args(dict(running_config=running_config, state="parsed"))
+        result = self.execute_module(changed=False)
+        descriptions = [entry["description"] for entry in result["parsed"][0]["entries"]]
+        self.assertEqual(descriptions, ["a\tb", "a\\tb"])
+
     def test_vyos_route_maps_description_non_ascii_parsed(self):
         running_config = load_fixture("vyos_route_maps_description_non_ascii.cfg")
         set_module_args(dict(running_config=running_config, state="parsed"))
