@@ -82,9 +82,7 @@ class Cliconf(CliconfBase):
             match = re.search(r"Version:\s*(.*)", data)
             if match:
                 device_info["network_os_version"] = match.group(1)
-
-            if device_info["network_os_version"]:
-                match = re.search(r"VyOS\s*(\d+\.\d+)", device_info["network_os_version"])
+                match = re.search(r"VyOS\s*(\d+\.\d+)", match.group(1))
                 if match:
                     device_info["network_os_major_version"] = match.group(1)
 
@@ -98,6 +96,9 @@ class Cliconf(CliconfBase):
                 errors="surrogate_or_strict",
             ).strip()
 
+            # A reply without the version may be transient: return it, but ask the device again next time.
+            if "network_os_major_version" not in device_info:
+                return device_info
             self._device_info = device_info
 
         return self._device_info
