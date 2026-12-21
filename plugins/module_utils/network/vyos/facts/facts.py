@@ -81,6 +81,9 @@ from ansible_collections.vyos.vyos.plugins.module_utils.network.vyos.facts.ospfv
 from ansible_collections.vyos.vyos.plugins.module_utils.network.vyos.facts.prefix_lists.prefix_lists import (
     Prefix_listsFacts,
 )
+from ansible_collections.vyos.vyos.plugins.module_utils.network.vyos.facts.prometheus.prometheus import (
+    PrometheusFacts,
+)
 from ansible_collections.vyos.vyos.plugins.module_utils.network.vyos.facts.route_maps.route_maps import (
     Route_mapsFacts,
 )
@@ -98,6 +101,9 @@ from ansible_collections.vyos.vyos.plugins.module_utils.network.vyos.facts.vpn_i
 )
 from ansible_collections.vyos.vyos.plugins.module_utils.network.vyos.facts.vpp_acl.vpp_acl import (
     Vpp_aclFacts,
+)
+from ansible_collections.vyos.vyos.plugins.module_utils.network.vyos.facts.vpp_ipfix.vpp_ipfix import (
+    Vpp_ipfixFacts,
 )
 from ansible_collections.vyos.vyos.plugins.module_utils.network.vyos.facts.vrf.vrf import VrfFacts
 
@@ -121,6 +127,7 @@ FACT_RESOURCE_SUBSETS = dict(
     bgp_address_family=Bgp_address_familyFacts,
     route_maps=Route_mapsFacts,
     prefix_lists=Prefix_listsFacts,
+    prometheus=PrometheusFacts,
     logging_global=Logging_globalFacts,
     ntp_global=Ntp_globalFacts,
     nat=NatFacts,
@@ -131,6 +138,7 @@ FACT_RESOURCE_SUBSETS = dict(
     vpn_ipsec=Vpn_ipsecFacts,
     vpn_ipsec_s2s=Vpn_ipsec_s2sFacts,
     vpp_acl=Vpp_aclFacts,
+    vpp_ipfix=Vpp_ipfixFacts,
 )
 
 
