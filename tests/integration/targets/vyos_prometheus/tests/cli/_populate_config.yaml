@@ -1,0 +1,13 @@
+---
+- name: Populate the Prometheus configuration
+  vyos.vyos.vyos_config:
+    lines:
+      - set service monitoring prometheus blackbox-exporter modules dns name 'resolve' query-name 'vyos.io'
+      - set service monitoring prometheus blackbox-exporter modules dns name 'resolve' query-type 'A'
+      - set service monitoring prometheus blackbox-exporter modules icmp name 'ping' timeout '3'
+      - set service monitoring prometheus frr-exporter collector bgp peer-group
+      - set service monitoring prometheus frr-exporter port '9343'
+      - set service monitoring prometheus node-exporter listen-address '127.0.0.1'
+      - set service monitoring prometheus node-exporter port '9101'
+  vars:
+    ansible_connection: ansible.netcommon.network_cli
