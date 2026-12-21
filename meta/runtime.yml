@@ -60,6 +60,8 @@ plugin_routing:
       redirect: vyos.vyos.vyos_ping
     prefix_lists:
       redirect: vyos.vyos.vyos_prefix_lists
+    prometheus:
+      redirect: vyos.vyos.vyos_prometheus
     snmp_server:
       redirect: vyos.vyos.vyos_snmp_server
     static_routes:
@@ -78,5 +80,7 @@ plugin_routing:
       redirect: vyos.vyos.vyos_vpn_ipsec_s2s
     vpp_acl:
       redirect: vyos.vyos.vyos_vpp_acl
+    vpp_ipfix:
+      redirect: vyos.vyos.vyos_vpp_ipfix
     ha:
       redirect: vyos.vyos.vyos_ha

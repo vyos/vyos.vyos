@@ -1,0 +1,5 @@
+---
+minor_changes:
+  - vyos_vpp_ipfix - new resource module for IP Flow Information Export on the VPP dataplane
+    (vpp ipfix) - the collector, the monitored dataplane interfaces, the flow timeouts and
+    the flow record layers.
