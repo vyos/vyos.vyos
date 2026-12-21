@@ -1,0 +1,92 @@
+---
+# VyOS needs at least one interface and one collector with a source address, so every
+# configuration below is complete on its own.
+base:
+  active_timeout: 30
+  flowprobe_record:
+    - l3
+    - l4
+  collectors:
+    - address: 192.0.2.10
+      port: 4739
+      source_address: 192.0.2.1
+  interfaces:
+    - name: eth2
+      direction: rx
+
+merged:
+  commands:
+    - set vpp ipfix active-timeout 30
+    - set vpp ipfix flowprobe-record l3
+    - set vpp ipfix flowprobe-record l4
+    - set vpp ipfix collector 192.0.2.10 port 4739
+    - set vpp ipfix collector 192.0.2.10 source-address 192.0.2.1
+    - set vpp ipfix interface eth2 direction rx
+
+replaced:
+  config:
+    flowprobe_record:
+      - l3
+    collectors:
+      - address: 192.0.2.20
+        source_address: 192.0.2.1
+        template_interval: 60
+    interfaces:
+      - name: eth2
+        flow_variant: ipv6
+  commands:
+    - delete vpp ipfix active-timeout
+    - delete vpp ipfix flowprobe-record l4
+    - set vpp ipfix collector 192.0.2.20 source-address 192.0.2.1
+    - set vpp ipfix collector 192.0.2.20 template-interval 60
+    - delete vpp ipfix collector 192.0.2.10
+    - delete vpp ipfix interface eth2 direction
+    - set vpp ipfix interface eth2 flow-variant ipv6
+  after:
+    flowprobe_record:
+      - l3
+    collectors:
+      - address: 192.0.2.20
+        source_address: 192.0.2.1
+        template_interval: 60
+    interfaces:
+      - name: eth2
+        flow_variant: ipv6
+
+overridden:
+  config:
+    collectors:
+      - address: 192.0.2.10
+        source_address: 192.0.2.1
+    interfaces:
+      - name: eth2
+  commands:
+    - delete vpp ipfix active-timeout
+    - delete vpp ipfix flowprobe-record l3
+    - delete vpp ipfix flowprobe-record l4
+    - delete vpp ipfix collector 192.0.2.10 port
+    - delete vpp ipfix interface eth2 direction
+  after:
+    collectors:
+      - address: 192.0.2.10
+        source_address: 192.0.2.1
+    interfaces:
+      - name: eth2
+
+deleted:
+  commands:
+    - delete vpp ipfix
+
+round_trip:
+  after:
+    active_timeout: 60
+    flowprobe_record:
+      - l3
+      - l4
+    collectors:
+      - address: 192.0.2.10
+        port: 2055
+        source_address: 192.0.2.1
+    interfaces:
+      - name: eth2
+        direction: tx

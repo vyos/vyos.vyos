@@ -1,0 +1,12 @@
+---
+- name: Populate the dataplane IPFIX configuration
+  vyos.vyos.vyos_config:
+    lines:
+      - set vpp ipfix active-timeout '30'
+      - set vpp ipfix collector 192.0.2.10 port '4739'
+      - set vpp ipfix collector 192.0.2.10 source-address '192.0.2.1'
+      - set vpp ipfix flowprobe-record 'l3'
+      - set vpp ipfix flowprobe-record 'l4'
+      - set vpp ipfix interface eth2 direction 'rx'
+  vars:
+    ansible_connection: ansible.netcommon.network_cli
