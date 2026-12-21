@@ -102,6 +102,9 @@ from ansible_collections.vyos.vyos.plugins.module_utils.network.vyos.facts.vpn_i
 from ansible_collections.vyos.vyos.plugins.module_utils.network.vyos.facts.vpp_acl.vpp_acl import (
     Vpp_aclFacts,
 )
+from ansible_collections.vyos.vyos.plugins.module_utils.network.vyos.facts.vpp_ipfix.vpp_ipfix import (
+    Vpp_ipfixFacts,
+)
 from ansible_collections.vyos.vyos.plugins.module_utils.network.vyos.facts.vrf.vrf import VrfFacts
 
 
@@ -135,6 +138,7 @@ FACT_RESOURCE_SUBSETS = dict(
     vpn_ipsec=Vpn_ipsecFacts,
     vpn_ipsec_s2s=Vpn_ipsec_s2sFacts,
     vpp_acl=Vpp_aclFacts,
+    vpp_ipfix=Vpp_ipfixFacts,
 )
 
 
