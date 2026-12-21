@@ -65,6 +65,8 @@ def _config_words(line):
     Single quotes keep backslashes literal; double quotes unescape only \\", \\\\, \\$ and \\`;
     an unquoted backslash escapes the next character. Spans with no whitespace between
     them form one word, so 'foo'bar is foobar. An unmatched quote is kept as text.
+    An unescaped $ or ` outside single quotes is prefixed with NUL: the shell expands it, so
+    the word must not match the same literal text in the running configuration.
     """
     words = []
     word = None
@@ -98,7 +100,7 @@ def _config_words(line):
                     span.append(nxt if nxt in '"\\$`' else "\\" + nxt)
                     j += 2
                 else:
-                    span.append(line[j])
+                    span.append("\0" + line[j] if line[j] in "$`" else line[j])
                     j += 1
             if j < n:
                 word += "".join(span)
@@ -109,7 +111,7 @@ def _config_words(line):
             word += line[i + 1]
             i += 2
             continue
-        word += c
+        word += "\0" + c if c in "$`" else c
         i += 1
     if word is not None:
         words.append(word)
@@ -396,7 +398,17 @@ class Cliconf(CliconfBase):
         # running config quotes values with single quotes, candidates may use either
         # The configuration as it stands after the candidate lines seen so far, so a line is
         # compared with what the earlier lines leave, not only with the running configuration.
-        state = [_config_words(str(c)) for c in running.splitlines()]
+        # joined words -> words, plus the keys under each parent path to find replaced leaves
+        state, siblings = {}, {}
+
+        def add(words):
+            # joined, so an unquoted value with spaces (from the brace format) still matches
+            key = " ".join(words)
+            state[key] = words
+            siblings.setdefault(words[:-1], set()).add(key)
+
+        for c in running.splitlines():
+            add(_config_words(str(c)))
         have_running = bool(state)
 
         updates = list()
@@ -404,25 +416,27 @@ class Cliconf(CliconfBase):
         for line in candidate_commands:
             words = _config_words(str(line))
 
-            if not words or words[0] not in ("set", "delete"):
+            # the verb must be literal: sanitize_config filters password lines on the raw text
+            if not words or words[0] not in ("set", "delete") or line.split()[0] != words[0]:
                 raise ValueError("line must start with either `set` or `delete`")
 
             elif words[0] == "set":
-                # joined, so an unquoted value with spaces (from the brace format) still matches
-                if " ".join(words) not in {" ".join(entry) for entry in state}:
+                if " ".join(words) not in state:
                     updates.append(line)
-                    state.append(words)
-
-            elif not have_running:
-                updates.append(line)
+                    # a set may replace a single-valued leaf; dropping its siblings at worst
+                    # repeats a later set, it never suppresses a needed one
+                    for key in siblings.pop(words[:-1], ()):
+                        state.pop(key, None)
+                    add(words)
 
             else:
                 # match whole words, so a quoted value 'foo-' does not match 'foo- bar'
                 words = ("set",) + words[1:]
-                kept = [entry for entry in state if entry[: len(words)] != words]
-                if len(kept) < len(state):
+                removed = [key for key, entry in state.items() if entry[: len(words)] == words]
+                if removed or not have_running:
                     updates.append(line)
-                    state = kept
+                    for key in removed:
+                        siblings.get(state.pop(key)[:-1], set()).discard(key)
 
         diff["config_diff"] = list(updates)
         return diff
