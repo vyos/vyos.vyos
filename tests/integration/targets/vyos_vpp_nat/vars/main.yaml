@@ -1,0 +1,127 @@
+---
+base:
+  cgnat:
+    exclude:
+      rules:
+        - number: 10
+          local_address: 100.64.0.10
+          local_port: 22
+          protocol: tcp
+    interfaces:
+      inside:
+        - "{{ vpp_nat_inside }}"
+      outside:
+        - "{{ vpp_nat_outside }}"
+    rules:
+      - number: 10
+        description: Subscribers
+        inside_prefix: 100.64.0.0/24
+        outside_prefix: 203.0.113.0/28
+    timeout:
+      udp: 120
+
+# _parsed.cfg is a fixed file, so it names the default interfaces
+parsed:
+  cgnat:
+    exclude:
+      rules:
+        - number: 10
+          local_address: 100.64.0.10
+          local_port: 22
+          protocol: tcp
+    interfaces:
+      inside:
+        - eth2
+      outside:
+        - eth3
+    rules:
+      - number: 10
+        description: Subscribers
+        inside_prefix: 100.64.0.0/24
+        outside_prefix: 203.0.113.0/28
+    timeout:
+      udp: 120
+
+merged:
+  commands:
+    - set vpp nat cgnat timeout udp 120
+    - set vpp nat cgnat interface inside {{ vpp_nat_inside }}
+    - set vpp nat cgnat interface outside {{ vpp_nat_outside }}
+    - set vpp nat cgnat rule 10 description 'Subscribers'
+    - set vpp nat cgnat rule 10 inside-prefix 100.64.0.0/24
+    - set vpp nat cgnat rule 10 outside-prefix 203.0.113.0/28
+    - set vpp nat cgnat exclude rule 10 local-address 100.64.0.10
+    - set vpp nat cgnat exclude rule 10 local-port 22
+    - set vpp nat cgnat exclude rule 10 protocol tcp
+
+replaced:
+  config:
+    cgnat:
+      interfaces:
+        inside:
+          - "{{ vpp_nat_inside }}"
+        outside:
+          - "{{ vpp_nat_outside }}"
+      rules:
+        - number: 10
+          inside_prefix: 100.64.0.0/24
+          outside_prefix: 203.0.113.0/28
+        - number: 20
+          inside_prefix: 100.65.0.0/24
+          outside_prefix: 198.51.100.0/28
+  commands:
+    - delete vpp nat cgnat timeout udp
+    - delete vpp nat cgnat rule 10 description
+    - set vpp nat cgnat rule 20 inside-prefix 100.65.0.0/24
+    - set vpp nat cgnat rule 20 outside-prefix 198.51.100.0/28
+    - delete vpp nat cgnat exclude rule 10
+
+overridden:
+  config:
+    cgnat:
+      interfaces:
+        inside:
+          - "{{ vpp_nat_inside }}"
+        outside:
+          - "{{ vpp_nat_outside }}"
+      rules:
+        - number: 20
+          inside_prefix: 100.65.0.0/24
+          outside_prefix: 198.51.100.0/28
+  commands:
+    - delete vpp nat cgnat timeout udp
+    - delete vpp nat cgnat rule 10
+    - set vpp nat cgnat rule 20 inside-prefix 100.65.0.0/24
+    - set vpp nat cgnat rule 20 outside-prefix 198.51.100.0/28
+    - delete vpp nat cgnat exclude rule 10
+
+deleted:
+  section_commands:
+    - delete vpp nat cgnat
+  commands:
+    - delete vpp nat
+
+round_trip:
+  after:
+    cgnat:
+      exclude:
+        rules:
+          - number: 10
+            local_address: 100.64.0.10
+            local_port: 22
+            protocol: tcp
+          - number: 20
+            local_address: 100.64.0.11
+      interfaces:
+        inside:
+          - "{{ vpp_nat_inside }}"
+        outside:
+          - "{{ vpp_nat_outside }}"
+      rules:
+        - number: 10
+          description: Subscribers
+          inside_prefix: 100.64.0.0/24
+          outside_prefix: 192.0.2.0/28
+      timeout:
+        icmp: 30
+        udp: 120

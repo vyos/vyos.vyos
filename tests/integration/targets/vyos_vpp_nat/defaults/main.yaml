@@ -1,0 +1,6 @@
+---
+testcase: "[^_].*"
+test_items: []
+# CGNAT translates between two dataplane interfaces; override these to match the target
+vpp_nat_inside: eth2
+vpp_nat_outside: eth3

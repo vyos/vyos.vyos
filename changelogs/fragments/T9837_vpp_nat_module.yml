@@ -1,0 +1,5 @@
+---
+minor_changes:
+  - vyos_vpp_nat - new resource module for NAT in the VPP dataplane (vpp nat), with the
+    interfaces chosen as inside or outside per interface - carrier-grade NAT (CGNAT) with its
+    inside and outside interfaces, translation rules, exclude rules and session timeouts.

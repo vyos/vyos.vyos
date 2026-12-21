@@ -105,7 +105,12 @@ from ansible_collections.vyos.vyos.plugins.module_utils.network.vyos.facts.vpp_a
 from ansible_collections.vyos.vyos.plugins.module_utils.network.vyos.facts.vpp_ipfix.vpp_ipfix import (
     Vpp_ipfixFacts,
 )
-from ansible_collections.vyos.vyos.plugins.module_utils.network.vyos.facts.vrf.vrf import VrfFacts
+from ansible_collections.vyos.vyos.plugins.module_utils.network.vyos.facts.vpp_nat.vpp_nat import (
+    Vpp_natFacts,
+)
+from ansible_collections.vyos.vyos.plugins.module_utils.network.vyos.facts.vrf.vrf import (
+    VrfFacts,
+)
 
 
 FACT_LEGACY_SUBSETS = dict(default=Default, neighbors=Neighbors, config=Config)
@@ -138,6 +143,7 @@ FACT_RESOURCE_SUBSETS = dict(
     vpn_ipsec=Vpn_ipsecFacts,
     vpn_ipsec_s2s=Vpn_ipsec_s2sFacts,
     vpp_acl=Vpp_aclFacts,
+    vpp_nat=Vpp_natFacts,
     vpp_ipfix=Vpp_ipfixFacts,
 )
 
