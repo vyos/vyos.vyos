@@ -29,6 +29,7 @@ plugins/action/ospfv2.py action-plugin-docs
 plugins/action/ospfv3.py action-plugin-docs
 plugins/action/ping.py action-plugin-docs
 plugins/action/prefix_lists.py action-plugin-docs
+plugins/action/prometheus.py action-plugin-docs
 plugins/action/route_maps.py action-plugin-docs
 plugins/action/snmp_server.py action-plugin-docs
 plugins/action/static_route.py action-plugin-docs
@@ -37,5 +38,6 @@ plugins/action/system.py action-plugin-docs
 plugins/action/user.py action-plugin-docs
 plugins/action/vlan.py action-plugin-docs
 plugins/action/vpp_acl.py action-plugin-docs
+plugins/action/vpp_ipfix.py action-plugin-docs
 plugins/action/vrf.py action-plugin-docs
 plugins/action/file.py action-plugin-docs

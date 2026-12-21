@@ -1,0 +1,102 @@
+---
+base:
+  node_exporter:
+    enable: true
+    listen_addresses:
+      - 127.0.0.1
+    port: 9101
+  frr_exporter:
+    enable: true
+    port: 9343
+    collector:
+      bgp:
+        peer_group: true
+  blackbox_exporter:
+    enable: true
+    modules:
+      dns:
+        - name: resolve
+          query_name: vyos.io
+          query_type: A
+      icmp:
+        - name: ping
+          timeout: 3
+
+merged:
+  commands:
+    - set service monitoring prometheus node-exporter port 9101
+    - set service monitoring prometheus node-exporter listen-address 127.0.0.1
+    - set service monitoring prometheus frr-exporter port 9343
+    - set service monitoring prometheus frr-exporter collector bgp peer-group
+    - set service monitoring prometheus blackbox-exporter modules dns name resolve query-name vyos.io
+    - set service monitoring prometheus blackbox-exporter modules dns name resolve query-type A
+    - set service monitoring prometheus blackbox-exporter modules icmp name ping timeout 3
+
+replaced:
+  config:
+    node_exporter:
+      enable: true
+      port: 9100
+    blackbox_exporter:
+      modules:
+        icmp:
+          - name: ping
+            timeout: 5
+  commands:
+    - set service monitoring prometheus node-exporter port 9100
+    - delete service monitoring prometheus node-exporter listen-address 127.0.0.1
+    - delete service monitoring prometheus frr-exporter
+    - delete service monitoring prometheus blackbox-exporter modules dns name resolve
+    - set service monitoring prometheus blackbox-exporter modules icmp name ping timeout 5
+  after:
+    node_exporter:
+      enable: true
+      port: 9100
+    blackbox_exporter:
+      enable: true
+      modules:
+        icmp:
+          - name: ping
+            timeout: 5
+
+overridden:
+  config:
+    frr_exporter:
+      enable: true
+  commands:
+    - delete service monitoring prometheus node-exporter
+    - delete service monitoring prometheus frr-exporter port
+    - delete service monitoring prometheus frr-exporter collector bgp peer-group
+    - delete service monitoring prometheus blackbox-exporter
+  after:
+    frr_exporter:
+      enable: true
+
+deleted:
+  commands:
+    - delete service monitoring prometheus
+
+round_trip:
+  after:
+    node_exporter:
+      enable: true
+      listen_addresses:
+        - 127.0.0.1
+      port: 9102
+    frr_exporter:
+      enable: true
+      port: 9343
+      collector:
+        bgp:
+          peer_group: true
+        pim: true
+    blackbox_exporter:
+      enable: true
+      modules:
+        dns:
+          - name: resolve
+            query_name: vyos.io
+            query_type: A
+        icmp:
+          - name: ping
+            timeout: 4
