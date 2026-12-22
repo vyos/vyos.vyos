@@ -97,7 +97,8 @@ options:
         description:
         - Public keys for authentiction over SSH.
         - An empty list removes all public keys of an existing user. Omit the option to keep
-          the existing keys.
+          the existing keys. An aggregate item without public_keys uses the top-level value,
+          so a top-level empty list removes the keys of those items too.
         type: list
         elements: dict
         suboptions:
