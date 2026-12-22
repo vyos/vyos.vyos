@@ -10,6 +10,7 @@
 #   - `base_branches: [main]` — central uses VyOS release-train names; this
 #     repo is an Ansible collection that lives on `main`.
 #   - `knowledge_base.jira` scoped to VD.
+#   - `knowledge_base.linked_repositories`: ansible/ansible.
 #
 # Migrated from standalone (591-line rich config from T8584, sha
 # 38eae56fb991b63e0c89245e4ef5fc130d3f5c8b) to centralized inheritance
@@ -195,6 +196,13 @@ reviews:
         bumping minimum version.
 
 knowledge_base:
+  # ansible-core maps and redirects the VyOS modules, so give reviews of this
+  # collection cross-repo context from it.
+  linked_repositories:
+    - repository: ansible/ansible
+      instructions: >
+        This is the main repo for Ansible; our current repo is a collection
+        for Ansible.
   jira:
     # `auto` activates Jira context lookups when this repo lives on an
     # org with an Atlassian OAuth grant attached (VyOS-Networks); on the
