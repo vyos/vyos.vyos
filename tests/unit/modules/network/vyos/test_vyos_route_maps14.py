@@ -168,6 +168,14 @@ class TestVyosRouteMapsModule(TestVyosModule):
         descriptions = [entry["description"] for entry in result["parsed"][0]["entries"]]
         self.assertEqual(descriptions, ["a\tb", "a\\tb"])
 
+    def test_vyos_route_maps_description_double_quoted_parsed(self):
+        """Double quotes follow the shell: only \\", \\\\, \\$ and \\` are escapes, \\t is not."""
+        running_config = load_fixture("vyos_route_maps_description_double_quoted.cfg")
+        set_module_args(dict(running_config=running_config, state="parsed"))
+        result = self.execute_module(changed=False)
+        descriptions = [entry["description"] for entry in result["parsed"][0]["entries"]]
+        self.assertEqual(descriptions, ['a"b', "a\\b", "a$b`c", "a\\tb"])
+
     def test_vyos_route_maps_description_non_ascii_parsed(self):
         running_config = load_fixture("vyos_route_maps_description_non_ascii.cfg")
         set_module_args(dict(running_config=running_config, state="parsed"))

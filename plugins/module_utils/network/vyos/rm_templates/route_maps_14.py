@@ -118,7 +118,9 @@ class Route_mapsTemplate14(NetworkTemplate):
                                     # shortcut: \DDD control-character escapes stay as text, decode them if seen.
                                     r'''"{{ ((sq | replace('\\\\', '\x00') | replace('\\t', '\t') | replace('\\n', '\n') '''
                                     r'''| replace('\\r', '\r') | replace('\\b', '\b') | replace('\\"', '"') | replace('\x00', '\\')) '''
-                                    r'''if sq is defined else (dq if dq is defined else bare)) | replace('\\', '\\\\') '''
+                                    # double quotes come from user input, so decode only what the shell does.
+                                    r'''if sq is defined else ((dq | replace('\\\\', '\x00') | replace('\\"', '"') | replace('\\$', '$') '''
+                                    r'''| replace('\\`', '`') | replace('\x00', '\\')) if dq is defined else bare)) | replace('\\', '\\\\') '''
                                     r'''| replace('"', '\\"') | replace('\n', '\\n') | replace('\r', '\\r') }}"'''
                                 ),
                             },
