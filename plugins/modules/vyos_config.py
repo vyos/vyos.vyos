@@ -351,6 +351,9 @@ from ansible.module_utils.basic import AnsibleModule
 from ansible.module_utils.common.text.converters import to_bytes, to_text
 from ansible.module_utils.connection import ConnectionError
 
+from ansible_collections.vyos.vyos.plugins.module_utils.network.vyos.utils.utils import (
+    config_words,
+)
 from ansible_collections.vyos.vyos.plugins.module_utils.network.vyos.vyos import (
     copy_file,
     get_config,
@@ -388,7 +391,9 @@ def sanitize_config(config, result, allow):
     index_to_filter = list()
 
     for index, line in enumerate(list(config)):
-        found = PASSWORD_NEEDLE.search(line)
+        # the shell drops quotes and backslashes, so match on the words it sees
+        text = " ".join(config_words(line))
+        found = PASSWORD_NEEDLE.search(text)
 
         if found is not None:
             if allow == found[1]:
@@ -397,7 +402,7 @@ def sanitize_config(config, result, allow):
             index_to_filter.append(index)
             continue
 
-        if LOGIN_SUBTREE_DELETE_NEEDLE.match(line.strip()):
+        if LOGIN_SUBTREE_DELETE_NEEDLE.match(text):
             result["filtered"].append(line)
             index_to_filter.append(index)
 

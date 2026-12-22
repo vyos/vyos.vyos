@@ -346,6 +346,34 @@ class TestVyosConfigModule(TestVyosModule):
         )
         self.assertNotIn("set system host-name foo", result["filtered"])
 
+    def test_vyos_config_filters_quoted_password_commands(self):
+        """The shell drops quotes and backslashes, so they must not hide a password line."""
+        lines = [
+            "set system login user admin authentication 'plaintext-password' x",
+            'set system login user admin authentication "encrypted-password" x',
+            "set system login user admin authentication plain\\text-password x",
+            "set system  login user admin authentication plaintext-password x",
+            "delete system 'login' user admin",
+        ]
+        for match in ("line", "none"):
+            self.conn.get_diff = MagicMock(
+                side_effect=lambda candidate, running, diff_match: self.cliconf_obj.get_diff(
+                    candidate,
+                    running,
+                    diff_match=diff_match,
+                ),
+            )
+            set_module_args(
+                dict(
+                    lines=lines + ["set system host-name foo"],
+                    config="set system login user admin full-name 'Alice'",
+                    match=match,
+                    allow_password_change="none",
+                ),
+            )
+            result = self.execute_module(changed=True, commands=["set system host-name foo"])
+            self.assertEqual(result["filtered"], lines, match)
+
     def test_vyos_config_match_line_filters_before_the_diff(self):
         """
         A filtered parent delete must not hide a later permitted child delete
@@ -642,10 +670,7 @@ class TestVyosConfigModule(TestVyosModule):
         self.assertEqual(diff["config_diff"], [])
 
     def test_vyos_config_match_line_rejects_a_quoted_or_escaped_verb(self):
-        """
-        sanitize_config filters password lines on the raw text, so the verb
-        must be literal there.
-        """
+        """The verb must be written literally, as format_commands expects."""
         for line in (
             "\"set\" system login user admin authentication encrypted-password 'x'",
             "s\\et system login user admin authentication plaintext-password 'x'",
@@ -669,6 +694,37 @@ class TestVyosConfigModule(TestVyosModule):
             candidate = "set interfaces ethernet eth0 description '%sHOSTNAME'" % char
             diff = self.cliconf_obj.get_diff(candidate, running)
             self.assertEqual(diff["config_diff"], [])
+
+    def test_vyos_config_match_line_literal_dollar_is_idempotent(self):
+        """A $ that starts no expansion is plain text for the shell."""
+        for value, words in (
+            ('"cost$/unit"', "cost$/unit"),
+            ("cost$/unit", "cost$/unit"),
+            ('"5 $ each"', "5 $ each"),
+            ('"total$"', "total$"),
+            ("total$", "total$"),
+        ):
+            candidate = "set interfaces ethernet eth0 description " + value
+            running = "set interfaces ethernet eth0 description '%s'" % words
+            diff = self.cliconf_obj.get_diff(candidate, running)
+            self.assertEqual(diff["config_diff"], [], value)
+
+    def test_vyos_config_match_line_dollar_expansions_do_not_match_a_literal(self):
+        for value in ("${HOME}", "$(id)", "$1", "$?", "$$", "$'a'"):
+            candidate = "set interfaces ethernet eth0 description " + value
+            running = "set interfaces ethernet eth0 description '%s'" % value.replace("'", "")
+            diff = self.cliconf_obj.get_diff(candidate, running)
+            self.assertEqual(diff["config_diff"], [candidate], value)
+
+    def test_vyos_config_match_line_keeps_a_delete_after_a_set_of_a_sibling(self):
+        """address is multi-valued: adding one does not remove the other."""
+        candidate = [
+            "set interfaces ethernet eth0 address 192.0.2.2/24",
+            "delete interfaces ethernet eth0 address 192.0.2.1/24",
+        ]
+        running = "set interfaces ethernet eth0 address '192.0.2.1/24'"
+        diff = self.cliconf_obj.get_diff("\n".join(candidate), running)
+        self.assertEqual(diff["config_diff"], candidate)
 
     def test_vyos_config_match_line_keeps_a_set_after_an_empty_baseline_delete(self):
         candidate = [

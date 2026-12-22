@@ -57,65 +57,9 @@ from ansible_collections.ansible.netcommon.plugins.module_utils.network.common.c
 from ansible_collections.ansible.netcommon.plugins.module_utils.network.common.utils import to_list
 
 from ansible_collections.vyos.vyos.plugins.cliconf_utils.vyosconf import VyosConf
-
-
-def _config_words(line):
-    """Split a config line into words the way the configuration shell does.
-
-    Single quotes keep backslashes literal; double quotes unescape only \\", \\\\, \\$ and \\`;
-    an unquoted backslash escapes the next character. Spans with no whitespace between
-    them form one word, so 'foo'bar is foobar. An unmatched quote is kept as text.
-    An unescaped $ or ` outside single quotes is prefixed with NUL: the shell expands it, so
-    the word must not match the same literal text in the running configuration.
-    """
-    words = []
-    word = None
-    # after an unmatched quote, later quotes of that kind are text too, so the scan stays one pass
-    no_single = no_double = False
-    i, n = 0, len(line)
-    while i < n:
-        c = line[i]
-        # only the shell's separators; other Unicode whitespace stays inside the word
-        if c in " \t\n":
-            if word is not None:
-                words.append(word)
-                word = None
-            i += 1
-            continue
-        if word is None:
-            word = ""
-        if c == "'" and not no_single:
-            start = i + 1
-            close = line.find("'", start)
-            if close != -1:
-                word += line[start:close]
-                i = close + 1
-                continue
-            no_single = True
-        elif c == '"' and not no_double:
-            j, span = i + 1, []
-            while j < n and line[j] != '"':
-                if line[j] == "\\" and j + 1 < n:
-                    nxt = line[j + 1]
-                    span.append(nxt if nxt in '"\\$`' else "\\" + nxt)
-                    j += 2
-                else:
-                    span.append("\0" + line[j] if line[j] in "$`" else line[j])
-                    j += 1
-            if j < n:
-                word += "".join(span)
-                i = j + 1
-                continue
-            no_double = True
-        elif c == "\\" and i + 1 < n:
-            word += line[i + 1]
-            i += 2
-            continue
-        word += "\0" + c if c in "$`" else c
-        i += 1
-    if word is not None:
-        words.append(word)
-    return tuple(words)
+from ansible_collections.vyos.vyos.plugins.module_utils.network.vyos.utils.utils import (
+    config_words,
+)
 
 
 class Cliconf(CliconfBase):
@@ -398,35 +342,36 @@ class Cliconf(CliconfBase):
         # running config quotes values with single quotes, candidates may use either
         # The configuration as it stands after the candidate lines seen so far, so a line is
         # compared with what the earlier lines leave, not only with the running configuration.
-        # joined words -> words, plus the keys under each parent path to find replaced leaves
-        state, siblings = {}, {}
+        # state: joined words -> words of every value that may be set, matched by deletes.
+        # current: the keys known to be set, matched by sets. siblings: those by parent path.
+        state, current, siblings = {}, set(), {}
 
         def add(words):
             # joined, so an unquoted value with spaces (from the brace format) still matches
             key = " ".join(words)
             state[key] = words
+            current.add(key)
             siblings.setdefault(words[:-1], set()).add(key)
 
         for c in running.splitlines():
-            add(_config_words(str(c)))
+            add(config_words(str(c)))
         have_running = bool(state)
 
         updates = list()
 
         for line in candidate_commands:
-            words = _config_words(str(line))
+            words = config_words(str(line))
 
-            # the verb must be literal: sanitize_config filters password lines on the raw text
+            # the verb must be written literally, as format_commands expects
             if not words or words[0] not in ("set", "delete") or line.split()[0] != words[0]:
                 raise ValueError("line must start with either `set` or `delete`")
 
             elif words[0] == "set":
-                if " ".join(words) not in state:
+                if " ".join(words) not in current:
                     updates.append(line)
-                    # a set may replace a single-valued leaf; dropping its siblings at worst
-                    # repeats a later set, it never suppresses a needed one
-                    for key in siblings.pop(words[:-1], ()):
-                        state.pop(key, None)
+                    # a set replaces a single-valued leaf but adds to a multi-valued one, and
+                    # the two look alike here: keep later sets and deletes of its siblings
+                    current.difference_update(siblings.pop(words[:-1], ()))
                     add(words)
 
             else:
@@ -437,6 +382,7 @@ class Cliconf(CliconfBase):
                     updates.append(line)
                     for key in removed:
                         siblings.get(state.pop(key)[:-1], set()).discard(key)
+                        current.discard(key)
 
         diff["config_diff"] = list(updates)
         return diff
