@@ -1,0 +1,3 @@
+---
+trivial:
+  - .coderabbit.yaml - Link ansible/ansible in this repository's CodeRabbit configuration.
