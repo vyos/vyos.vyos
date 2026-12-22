@@ -96,20 +96,33 @@ class Route_mapsTemplate(NetworkTemplate):
             "name": "description",
             "getval": re.compile(
                 r"""
-                ^set\spolicy\sroute-map\s(?P<route_map>\S+)\srule\s(?P<sequence>\d+)\sdescription\s(?P<description>\S+)\s*$""",
+                ^set\spolicy\sroute-map\s(?P<route_map>\S+)\srule\s(?P<sequence>\d+)\sdescription\s
+                (?:'(?P<sq>.*)'|"(?P<dq>.*)"|(?P<bare>\S+))\s*$""",
                 re.VERBOSE,
             ),
-            "setval": "policy route-map {{route_map}} rule {{sequence}} description {{description}}",
+            "setval": (
+                "policy route-map {{route_map}} rule {{sequence}} "
+                "description '{{ description | replace(\"'\", \"'\\\\''\") }}'"
+            ),
             "result": {
                 "route_maps": {
                     "{{ route_map }}": {
-                        "route_map": '{{ route_map }}',
+                        "route_map": "{{ route_map }}",
                         "entries": {
-                            "{{sequence}}":
-                                {
-                                    "sequence": "{{sequence}}",
-                                    "description": "{{description}}",
-                                },
+                            "{{sequence}}": {
+                                "sequence": "{{sequence}}",
+                                "description": (
+                                    # VyOS prints values with OCaml escapes; decode them in one pass by
+                                    # parking escaped backslashes on NUL, which VyOS never prints raw.
+                                    # shortcut: \DDD control-character escapes stay as text, decode them if seen.
+                                    r'''"{{ ((sq | replace('\\\\', '\x00') | replace('\\t', '\t') | replace('\\n', '\n') '''
+                                    r'''| replace('\\r', '\r') | replace('\\b', '\b') | replace('\\"', '"') | replace('\x00', '\\')) '''
+                                    # double quotes come from user input, so decode only what the shell does.
+                                    r'''if sq is defined else ((dq | replace('\\\\', '\x00') | replace('\\"', '"') | replace('\\$', '$') '''
+                                    r'''| replace('\\`', '`') | replace('\x00', '\\')) if dq is defined else bare)) | replace('\\', '\\\\') '''
+                                    r'''| replace('"', '\\"') | replace('\n', '\\n') | replace('\r', '\\r') }}"'''
+                                ),
+                            },
                         },
                     },
                 },
