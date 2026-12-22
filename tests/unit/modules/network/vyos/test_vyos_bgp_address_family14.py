@@ -280,7 +280,7 @@ class TestVyosBgpafModule14(TestVyosModule):
             ),
         )
         commands = [
-            "delete protocols bgp neighbor 203.0.113.5 address-family ipv6-unicast attribute-unchanged",
+            "delete protocols bgp neighbor 203.0.113.5 address-family ipv6-unicast",
             "delete protocols bgp neighbor 192.0.2.25 address-family ipv4-unicast soft-reconfiguration",
             "delete protocols bgp address-family ipv6-unicast redistribute ripng",
             "delete protocols bgp address-family ipv4-unicast network 192.2.13.0/24",
@@ -784,6 +784,264 @@ class TestVyosBgpafModule14(TestVyosModule):
             "set protocols bgp neighbor 203.0.113.5 address-family ipv6-unicast attribute-unchanged next-hop",
         ]
         self.execute_module(changed=True, commands=commands)
+
+    def test_vyos_bgp_af_neighbor_vpn_rendered(self):
+        set_module_args(
+            dict(
+                config=dict(
+                    as_number=65536,
+                    neighbors=[
+                        dict(
+                            neighbor_address="192.0.2.1",
+                            address_family=[
+                                dict(
+                                    afi="ipv4-vpn",
+                                    route_reflector_client=True,
+                                    nexthop_self=True,
+                                ),
+                                dict(afi="ipv6-vpn", route_reflector_client=True),
+                            ],
+                        ),
+                    ],
+                ),
+                state="rendered",
+            ),
+        )
+        self.assertEqual(
+            sorted(self.execute_module(changed=False)["rendered"]),
+            [
+                "set protocols bgp neighbor 192.0.2.1 address-family ipv4-vpn nexthop-self",
+                "set protocols bgp neighbor 192.0.2.1 address-family ipv4-vpn route-reflector-client",
+                "set protocols bgp neighbor 192.0.2.1 address-family ipv6-vpn route-reflector-client",
+                "set protocols bgp system-as 65536",
+            ],
+        )
+
+    def test_vyos_bgp_af_neighbor_vpn_parsed(self):
+        set_module_args(
+            dict(
+                running_config="set protocols bgp system-as 65536\n"
+                "set protocols bgp neighbor 192.0.2.1 address-family ipv4-labeled-unicast\n"
+                "set protocols bgp neighbor 192.0.2.1 address-family ipv4-unicast route-reflector-client\n"
+                "set protocols bgp neighbor 192.0.2.1 address-family ipv4-vpn nexthop-self\n"
+                "set protocols bgp neighbor 192.0.2.1 address-family ipv4-vpn route-reflector-client",
+                state="parsed",
+            ),
+        )
+        self.assertEqual(
+            self.execute_module(changed=False)["parsed"],
+            {
+                "as_number": 65536,
+                "neighbors": [
+                    {
+                        "neighbor_address": "192.0.2.1",
+                        "address_family": [
+                            {"afi": "ipv4", "route_reflector_client": True},
+                            {
+                                "afi": "ipv4-vpn",
+                                "nexthop_self": True,
+                                "route_reflector_client": True,
+                            },
+                        ],
+                    },
+                ],
+            },
+        )
+
+    def test_vyos_bgp_af_neighbor_bare_family_rendered(self):
+        set_module_args(
+            dict(
+                config=dict(
+                    as_number=65536,
+                    neighbors=[
+                        dict(
+                            neighbor_address="192.0.2.1",
+                            address_family=[dict(afi="ipv4"), dict(afi="ipv4-vpn")],
+                        ),
+                    ],
+                ),
+                state="rendered",
+            ),
+        )
+        self.assertEqual(
+            sorted(self.execute_module(changed=False)["rendered"]),
+            [
+                "set protocols bgp neighbor 192.0.2.1 address-family ipv4-unicast",
+                "set protocols bgp neighbor 192.0.2.1 address-family ipv4-vpn",
+                "set protocols bgp system-as 65536",
+            ],
+        )
+
+    def test_vyos_bgp_af_neighbor_bare_family_replaced(self):
+        set_module_args(
+            dict(
+                config=dict(
+                    as_number=65536,
+                    neighbors=[
+                        dict(neighbor_address="192.0.2.1", address_family=[dict(afi="ipv6")]),
+                    ],
+                ),
+                state="replaced",
+            ),
+        )
+        self.execute_module(
+            changed=True,
+            commands=[
+                "delete protocols bgp neighbor 192.0.2.1 address-family ipv4-unicast",
+                "set protocols bgp neighbor 192.0.2.1 address-family ipv6-unicast",
+            ],
+            filename="vyos_bgp_address_family_bare_config_14.cfg",
+        )
+
+    def test_vyos_bgp_af_neighbor_default_originate_rendered(self):
+        set_module_args(
+            dict(
+                config=dict(
+                    as_number=65536,
+                    neighbors=[
+                        dict(
+                            neighbor_address="192.0.2.1",
+                            address_family=[dict(afi="ipv4", default_originate=True)],
+                        ),
+                        dict(
+                            neighbor_address="192.0.2.2",
+                            address_family=[dict(afi="ipv4", default_originate="RM-DEF")],
+                        ),
+                    ],
+                ),
+                state="rendered",
+            ),
+        )
+        self.assertEqual(
+            sorted(self.execute_module(changed=False)["rendered"]),
+            [
+                "set protocols bgp neighbor 192.0.2.1 address-family ipv4-unicast default-originate",
+                "set protocols bgp neighbor 192.0.2.2 address-family ipv4-unicast default-originate route-map RM-DEF",
+                "set protocols bgp system-as 65536",
+            ],
+        )
+
+    def test_vyos_bgp_af_neighbor_default_originate_parsed(self):
+        set_module_args(
+            dict(
+                running_config="set protocols bgp system-as 65536\n"
+                "set protocols bgp neighbor 192.0.2.1 address-family ipv4-unicast default-originate\n"
+                "set protocols bgp neighbor 192.0.2.2 address-family ipv4-unicast default-originate route-map RM-DEF",
+                state="parsed",
+            ),
+        )
+        self.assertEqual(
+            self.execute_module(changed=False)["parsed"],
+            {
+                "as_number": 65536,
+                "neighbors": [
+                    {
+                        "neighbor_address": "192.0.2.1",
+                        "address_family": [{"afi": "ipv4", "default_originate": True}],
+                    },
+                    {
+                        "neighbor_address": "192.0.2.2",
+                        "address_family": [{"afi": "ipv4", "default_originate": "RM-DEF"}],
+                    },
+                ],
+            },
+        )
+
+    def test_vyos_bgp_af_neighbor_default_originate_route_map_to_plain(self):
+        set_module_args(
+            dict(
+                config=dict(
+                    as_number=65536,
+                    neighbors=[
+                        dict(
+                            neighbor_address="192.0.2.1",
+                            address_family=[dict(afi="ipv4", default_originate=True)],
+                        ),
+                    ],
+                ),
+                state="merged",
+            ),
+        )
+        self.execute_module(
+            changed=True,
+            commands=[
+                "delete protocols bgp neighbor 192.0.2.1 address-family ipv4-unicast default-originate",
+                "set protocols bgp neighbor 192.0.2.1 address-family ipv4-unicast default-originate",
+            ],
+            filename="vyos_bgp_address_family_default_originate_config_14.cfg",
+        )
+
+    def test_vyos_bgp_af_neighbor_default_originate_parsed_names_stay_strings(self):
+        set_module_args(
+            dict(
+                running_config="set protocols bgp system-as 65536\n"
+                "set protocols bgp neighbor 192.0.2.1 address-family ipv4-unicast default-originate route-map '123'\n"
+                "set protocols bgp neighbor 192.0.2.2 address-family ipv4-unicast default-originate route-map 'True'",
+                state="parsed",
+            ),
+        )
+        self.assertEqual(
+            self.execute_module(changed=False)["parsed"],
+            {
+                "as_number": 65536,
+                "neighbors": [
+                    {
+                        "neighbor_address": "192.0.2.1",
+                        "address_family": [{"afi": "ipv4", "default_originate": "123"}],
+                    },
+                    {
+                        "neighbor_address": "192.0.2.2",
+                        "address_family": [{"afi": "ipv4", "default_originate": "True"}],
+                    },
+                ],
+            },
+        )
+
+    def test_vyos_bgp_af_neighbor_default_originate_false_merged(self):
+        set_module_args(
+            dict(
+                config=dict(
+                    as_number=65536,
+                    neighbors=[
+                        dict(
+                            neighbor_address="192.0.2.1",
+                            address_family=[dict(afi="ipv4", default_originate=False)],
+                        ),
+                    ],
+                ),
+                state="merged",
+            ),
+        )
+        self.execute_module(
+            changed=True,
+            commands=[
+                "delete protocols bgp neighbor 192.0.2.1 address-family ipv4-unicast default-originate",
+            ],
+            filename="vyos_bgp_address_family_default_originate_config_14.cfg",
+        )
+
+    def test_vyos_bgp_af_neighbor_false_options_rendered(self):
+        set_module_args(
+            dict(
+                config=dict(
+                    as_number=65536,
+                    neighbors=[
+                        dict(
+                            neighbor_address="192.0.2.1",
+                            address_family=[dict(afi="ipv4", nexthop_self=False)],
+                        ),
+                    ],
+                ),
+                state="rendered",
+            ),
+        )
+        self.assertEqual(
+            sorted(self.execute_module(changed=False)["rendered"]),
+            [
+                "set protocols bgp neighbor 192.0.2.1 address-family ipv4-unicast",
+                "set protocols bgp system-as 65536",
+            ],
+        )
 
 
 class TestVyosBgpafOpsModule14(TestVyosModule):
