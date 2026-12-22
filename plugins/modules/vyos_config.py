@@ -351,6 +351,9 @@ from ansible.module_utils.basic import AnsibleModule
 from ansible.module_utils.common.text.converters import to_bytes, to_text
 from ansible.module_utils.connection import ConnectionError
 
+from ansible_collections.vyos.vyos.plugins.module_utils.network.vyos.utils.utils import (
+    config_words,
+)
 from ansible_collections.vyos.vyos.plugins.module_utils.network.vyos.vyos import (
     copy_file,
     get_config,
@@ -388,7 +391,9 @@ def sanitize_config(config, result, allow):
     index_to_filter = list()
 
     for index, line in enumerate(list(config)):
-        found = PASSWORD_NEEDLE.search(line)
+        # the shell drops quotes and backslashes, so match on the words it sees
+        text = " ".join(config_words(line))
+        found = PASSWORD_NEEDLE.search(text)
 
         if found is not None:
             if allow == found[1]:
@@ -397,7 +402,7 @@ def sanitize_config(config, result, allow):
             index_to_filter.append(index)
             continue
 
-        if LOGIN_SUBTREE_DELETE_NEEDLE.match(line.strip()):
+        if LOGIN_SUBTREE_DELETE_NEEDLE.match(text):
             result["filtered"].append(line)
             index_to_filter.append(index)
 
@@ -434,34 +439,6 @@ def format_commands(commands):
     ]
 
 
-def diff_config(commands, config):
-    config = [str(c).replace("'", "") for c in config.splitlines()]
-
-    updates = list()
-    visited = set()
-
-    for line in commands:
-        item = str(line).replace("'", "")
-
-        if not item.startswith("set") and not item.startswith("delete"):
-            raise ValueError("line must start with either `set` or `delete`")
-
-        elif item.startswith("set") and item not in config:
-            updates.append(line)
-
-        elif item.startswith("delete"):
-            if not config:
-                updates.append(line)
-            else:
-                item = re.sub(r"delete", "set", item)
-                for entry in config:
-                    if entry.startswith(item) and line not in visited:
-                        updates.append(line)
-                        visited.add(line)
-
-    return list(updates)
-
-
 def run(module, result):
     # get the current active config from the node or passed in via
     # the config param
@@ -470,6 +447,16 @@ def run(module, result):
 
     # create the candidate config object from the arguments
     candidate = get_candidate(module)
+
+    allow_password_change = module.params["allow_password_change"]
+    filtered = list()
+    if module.params["match"] == "line":
+        # filter before the diff: get_diff drops a delete covered by an earlier one, so
+        # filtering that earlier delete afterwards would lose the later delete too
+        lines = candidate.splitlines()
+        sanitize_config(lines, result, allow=allow_password_change)
+        filtered = result["filtered"]
+        candidate = "\n".join(lines)
 
     # create loadable config that includes only the configuration updates
     connection = get_connection(module)
@@ -484,8 +471,8 @@ def run(module, result):
 
     commands = response.get("config_diff")
 
-    allow_password_change = module.params["allow_password_change"]
     sanitize_config(commands, result, allow=allow_password_change)
+    result["filtered"] = filtered + result["filtered"]
 
     result["commands"] = commands
 
