@@ -94,16 +94,12 @@ class Bgp_address_family(ResourceModule):
         # The VPN address families (ipv4-vpn, ipv6-vpn) only exist on VyOS 1.4 and later.
         # The version is only checked when one of them is used.
         # default_originate is true (default-originate) or a route-map name
-        # (default-originate route-map <name>); false means not configured.
+        # (default-originate route-map <name>); false removes it.
         for neighbor in self.want.get("neighbors", []):
             for af in neighbor.get("address_family", []):
                 value = af.get("default_originate")
-                if value is False:
-                    af.pop("default_originate")
-                elif (
-                    value is not None
-                    and value is not True
-                    and not (isinstance(value, str) and value)
+                if not (
+                    value is None or isinstance(value, bool) or (isinstance(value, str) and value)
                 ):
                     self._module.fail_json(
                         msg="neighbor {0}: default_originate must be true or a route-map name, "
@@ -272,18 +268,8 @@ class Bgp_address_family(ResourceModule):
         hneigh = have.get("neighbors", {})
         for name, entry in wneigh.items():
             for afi, af_entry in entry.get("address_family").items():
-                if set(af_entry) == {"afi"} and not hneigh.get(name, {}).get(
-                    "address_family",
-                    {},
-                ).get(afi):
-                    self.addcmd(
-                        {
-                            "as_number": want["as_number"],
-                            "neighbors": {"neighbor_address": name, "address_family": {"afi": afi}},
-                        },
-                        "neighbors.address_family",
-                        False,
-                    )
+                new_family = not hneigh.get(name, {}).get("address_family", {}).get(afi)
+                count = len(self.commands)
                 for k, val in af_entry.items():
                     w = {
                         "as_number": want["as_number"],
@@ -314,11 +300,28 @@ class Bgp_address_family(ResourceModule):
                         and isinstance(h.get("neighbors", {}).get("address_family", {}).get(k), str)
                     ):
                         self.addcmd(h, "neighbors.default_originate", True)
+                    # false removes default-originate; compare() would render the delete
+                    # from want, which has no value, so it is deleted from have here
+                    if k == "default_originate" and val is False:
+                        if h:
+                            self.addcmd(h, "neighbors.default_originate", True)
+                        continue
 
                     self.compare(
                         parsers=parsers,
                         want=w,
                         have=h,
+                    )
+                # a new family whose options render nothing (none, or all false)
+                # still has to be activated
+                if new_family and len(self.commands) == count:
+                    self.addcmd(
+                        {
+                            "as_number": want["as_number"],
+                            "neighbors": {"neighbor_address": name, "address_family": {"afi": afi}},
+                        },
+                        "neighbors.address_family",
+                        False,
                     )
         for name, entry in hneigh.items():
             if name not in wneigh.keys():
@@ -337,7 +340,8 @@ class Bgp_address_family(ResourceModule):
                 continue
 
             for hafi, haf_entry in entry.get("address_family").items():
-                if set(haf_entry) == {"afi"} and hafi not in wneigh[name].get("address_family", {}):
+                # a family the configuration no longer lists is deleted as a whole
+                if hafi not in wneigh[name].get("address_family", {}):
                     self.addcmd(
                         {
                             "as_number": have["as_number"],
@@ -349,6 +353,7 @@ class Bgp_address_family(ResourceModule):
                         "neighbors.address_family",
                         True,
                     )
+                    continue
                 for k, val in haf_entry.items():
                     h = {
                         "as_number": have["as_number"],

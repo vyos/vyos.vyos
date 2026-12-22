@@ -651,6 +651,7 @@ Parameters
                 <td>
                         <div>Send a default route to this neighbor.</div>
                         <div><code>true</code> for <code>default-originate</code>, or a route-map name for <code>default-originate route-map &lt;name&gt;</code>, which only originates the default route when the route map matches.</div>
+                        <div><code>false</code> removes default-originate.</div>
                 </td>
             </tr>
             <tr>

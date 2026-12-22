@@ -146,6 +146,7 @@ options:
                   - C(true) for C(default-originate), or a route-map name for
                     C(default-originate route-map <name>), which only originates the default route
                     when the route map matches.
+                  - C(false) removes default-originate.
                 type: raw
               distribute_list:
                 description:  Access-list to filter route updates to/from this neighbor.

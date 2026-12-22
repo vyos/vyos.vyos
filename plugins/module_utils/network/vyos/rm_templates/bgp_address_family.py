@@ -923,7 +923,7 @@ class Bgp_address_familyTemplate(NetworkTemplate):
                         "address_family": {
                             "{{ afi }}": {
                                 "afi": "{{ afi }}",
-                                "default_originate": "{{ map if map is defined else True }}",
+                                "default_originate": "{{ map | tojson if map is defined else True }}",
                             },
                         },
                     },
