@@ -62,6 +62,62 @@
       - result.changed == false
       - result.commands | length == 0
 
+- name: Read ansibletest1 password hash before the loop
+  register: before
+  vyos.vyos.vyos_command:
+    commands:
+      - show configuration commands | match "login user ansibletest1 authentication encrypted-password"
+
+- name: Loop over existing accounts with per-item update_password (T9556)
+  register: result
+  vyos.vyos.vyos_user:
+    aggregate:
+      - name: "{{ item.name }}"
+        configured_password: "{{ item.password }}"
+        update_password: on_create
+    state: present
+  loop:
+    - name: ansibletest1
+      password: changed
+    - name: ansibletest2
+      password: changed
+    - name: ansibletest3
+      password: changed
+
+- assert:
+    that:
+      - result.results | length == 3
+      - result.results | selectattr('failed', 'defined') | selectattr('failed') | list | length == 0
+      - result.results | selectattr('changed') | list | length == 0
+      - result.results | map(attribute='commands') | flatten | length == 0
+
+- name: Read ansibletest1 password hash after the loop
+  register: after
+  vyos.vyos.vyos_command:
+    commands:
+      - show configuration commands | match "login user ansibletest1 authentication encrypted-password"
+
+- assert:
+    that:
+      - before.stdout[0] | length > 0
+      - before.stdout[0] == after.stdout[0]
+
+- name: Aggregate item update_password overrides top-level (T9556)
+  register: result
+  vyos.vyos.vyos_user:
+    aggregate:
+      - name: ansibletest1
+        configured_password: test2
+        update_password: always
+    update_password: on_create
+    state: present
+
+- assert:
+    that:
+      - result.changed == true
+      - result.commands | length == 1
+      - result.commands[0] is search("^set system login user ansibletest1 authentication plaintext-password ")
+
 - name: tearDown
   register: result
   vyos.vyos.vyos_user:

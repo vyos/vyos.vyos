@@ -130,6 +130,7 @@ Parameters
                 </td>
                 <td>
                         <div>Public keys for authentiction over SSH.</div>
+                        <div>An empty list removes all public keys of an existing user. Omit the option to keep the existing keys.</div>
                 </td>
             </tr>
                                 <tr>
@@ -312,6 +313,7 @@ Parameters
                 </td>
                 <td>
                         <div>Public keys for authentiction over SSH.</div>
+                        <div>An empty list removes all public keys of an existing user. Omit the option to keep the existing keys.</div>
                 </td>
             </tr>
                                 <tr>
