@@ -1,0 +1,6 @@
+bugfixes:
+  - Fix an issue in vyos_user that caused a task to fail after the first item in an accounts list.
+breaking_changes:
+  - vyos_user - an explicit empty ``public_keys`` list now removes all SSH keys of an existing
+    user, also for aggregate items that inherit it from the top level. Before, an empty list
+    left the keys unchanged. Omit ``public_keys`` at both levels to keep the existing keys (T9556).
