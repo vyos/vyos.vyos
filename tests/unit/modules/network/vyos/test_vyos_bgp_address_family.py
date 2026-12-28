@@ -168,7 +168,7 @@ class TestVyosBgpafModule13(TestVyosModule):
             "set protocols bgp 65536 address-family ipv4-unicast aggregate-address 192.0.2.0/24 as-setipv4-unicast aggregate-address 192.0.2.0/24 summary-only",
             "set protocols bgp 65536 address-family ipv6-unicast redistribute ospfv3 metric 20",
             "set protocols bgp 65536 neighbor 203.0.113.5 address-family ipv4-unicast filter-list export list01",
-            "set protocols bgp 65536 neighbor 203.0.113.5 address-family ipv4-unicast capability  prefix-list send",
+            "set protocols bgp 65536 neighbor 203.0.113.5 address-family ipv4-unicast capability orf prefix-list send",
             "set protocols bgp 65536 neighbor 192.10.21.25 address-family ipv6-unicast distribute-list export 10",
             "set protocols bgp 65536 neighbor 192.10.21.25 address-family ipv6-unicast route-server-client",
         ]
@@ -280,7 +280,7 @@ class TestVyosBgpafModule13(TestVyosModule):
             ),
         )
         commands = [
-            "delete protocols bgp 65536 neighbor 203.0.113.5 address-family ipv6-unicast attribute-unchanged",
+            "delete protocols bgp 65536 neighbor 203.0.113.5 address-family ipv6-unicast",
             "delete protocols bgp 65536 neighbor 192.0.2.25 address-family ipv4-unicast soft-reconfiguration",
             "delete protocols bgp 65536 address-family ipv6-unicast redistribute ripng",
             "delete protocols bgp 65536 address-family ipv4-unicast network 192.2.13.0/24",
@@ -290,7 +290,7 @@ class TestVyosBgpafModule13(TestVyosModule):
             "set protocols bgp 65536 neighbor 192.10.21.25 address-family ipv6-unicast distribute-list export 10",
             "set protocols bgp 65536 neighbor 192.10.21.25 address-family ipv6-unicast route-server-client",
             "set protocols bgp 65536 neighbor 203.0.113.5 address-family ipv4-unicast filter-list export list01",
-            "set protocols bgp 65536 neighbor 203.0.113.5 address-family ipv4-unicast capability  prefix-list send",
+            "set protocols bgp 65536 neighbor 203.0.113.5 address-family ipv4-unicast capability orf prefix-list send",
         ]
         self.execute_module(changed=True, commands=commands)
 
@@ -614,6 +614,26 @@ class TestVyosBgpafModule13(TestVyosModule):
             ],
         }
         self.assertEqual(sorted(gather_list), sorted(result["gathered"]))
+
+    def test_vyos_bgp_af_neighbor_default_originate_parsed(self):
+        set_module_args(
+            dict(
+                running_config=load_fixture("vyos_bgp_address_family_default_originate_parsed.cfg"),
+                state="parsed",
+            ),
+        )
+        self.assertEqual(
+            self.execute_module(changed=False)["parsed"],
+            {
+                "as_number": 65536,
+                "neighbors": [
+                    {
+                        "neighbor_address": "192.0.2.1",
+                        "address_family": [{"afi": "ipv4", "default_originate": True}],
+                    },
+                ],
+            },
+        )
 
 
 class TestVyosBgpafOpsModule13(TestVyosModule):

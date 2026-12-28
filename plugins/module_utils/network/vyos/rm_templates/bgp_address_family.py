@@ -156,15 +156,15 @@ def _tmplt_bgp_af_neighbor_delete(config_data):
         command += " nexthop-self"
     elif config_data.get("peer_group"):
         command += " peer-group"
-    elif config_data.get("remote_private_as"):
-        command += " remote-private-as"
+    elif config_data.get("remove_private_as"):
+        command += " remove-private-as"
     elif config_data.get("route_reflector_client"):
         command += " route-reflector-client"
     elif config_data.get("route_server_client"):
         command += " route-server-client"
     elif config_data.get("soft_reconfiguration"):
         command += " soft-reconfiguration"
-    elif config_data.get("unsuppress_map"):
+    elif config_data.get("unsupress_map"):
         command += " unsuppress-map"
     elif config_data.get("weight"):
         command += " weight"
@@ -195,9 +195,11 @@ def _tmplt_bgp_af_neighbor(config_data):
         if config_data["capability"].get("dynamic"):
             command += "dynamic"
         elif config_data["capability"].get("orf"):
-            command += " prefix-list {orf}".format(**config_data["capability"])
+            command += "orf prefix-list {orf}".format(**config_data["capability"])
     elif config_data.get("default_originate"):
-        command += " default-originate route-map {default_originate}".format(**config_data)
+        command += " default-originate"
+        if config_data["default_originate"] is not True:
+            command += " route-map {default_originate}".format(**config_data)
     elif config_data.get("maximum_prefix"):
         command += " maximum-prefix {maximum_prefix}".format(**config_data)
     elif config_data.get("nexthop_local"):
@@ -206,16 +208,16 @@ def _tmplt_bgp_af_neighbor(config_data):
         command += " nexthop-self"
     elif config_data.get("peer_group"):
         command += " peer-group {peer_group}".format(**config_data)
-    elif config_data.get("remote_private_as"):
-        command += " remote-private-as"
+    elif config_data.get("remove_private_as"):
+        command += " remove-private-as"
     elif config_data.get("route_reflector_client"):
         command += " route-reflector-client"
     elif config_data.get("route_server_client"):
         command += " route-server-client"
     elif config_data.get("soft_reconfiguration"):
         command += " soft-reconfiguration inbound"
-    elif config_data.get("unsuppress_map"):
-        command += " unsuppress-map {unsuppress_map}".format(**config_data)
+    elif config_data.get("unsupress_map"):
+        command += " unsuppress-map {unsupress_map}".format(**config_data)
     elif config_data.get("weight"):
         command += " weight {weight}".format(**config_data)
     return command
@@ -870,6 +872,7 @@ class Bgp_address_familyTemplate(NetworkTemplate):
                 \s+address-family
                 \s+(?P<afi>\S+)-unicast
                 \s+capability
+                \s+orf
                 \s+prefix-list
                 \s+(?P<orf>\S+)\s*$""",
                 re.VERBOSE,
@@ -907,8 +910,7 @@ class Bgp_address_familyTemplate(NetworkTemplate):
                 \s+address-family
                 \s+(?P<afi>\S+)-unicast
                 \s+default-originate
-                \s+route-map
-                \s+(?P<map>\S+)\s*$""",
+                (?:\s+route-map\s+(?P<map>\S+))?\s*$""",
                 re.VERBOSE,
             ),
             "setval": _tmplt_bgp_af_neighbor,
@@ -922,7 +924,7 @@ class Bgp_address_familyTemplate(NetworkTemplate):
                         "address_family": {
                             "{{ afi }}": {
                                 "afi": "{{ afi }}",
-                                "default_originate": "{{ map }}",
+                                "default_originate": "{{ map | tojson if map is defined else True }}",
                             },
                         },
                     },
@@ -1381,7 +1383,7 @@ class Bgp_address_familyTemplate(NetworkTemplate):
             ),
             "setval": _tmplt_bgp_af_neighbor,
             "remval": _tmplt_bgp_af_neighbor_delete,
-            "compval": "neighbors.address_family.unsuppress_map",
+            "compval": "neighbors.address_family.unsupress_map",
             "result": {
                 "as_number": "{{ as_num }}",
                 "neighbors": {
@@ -1390,7 +1392,7 @@ class Bgp_address_familyTemplate(NetworkTemplate):
                         "address_family": {
                             "{{ afi }}": {
                                 "afi": "{{ afi }}",
-                                "unsuppress_map": "{{ map }}",
+                                "unsupress_map": "{{ map }}",
                             },
                         },
                     },
