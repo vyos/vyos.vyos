@@ -22,6 +22,17 @@ from ansible_collections.ansible.netcommon.plugins.module_utils.network.common.r
 )
 
 
+def _afi_cli(afi):
+    # ipv4/ipv6 are the unicast families; the VPN families are used as they are
+    return afi if afi.endswith("-vpn") else afi + "-unicast"
+
+
+def _tmplt_bgp_af_neighbor_afi(config_data):
+    return "protocols bgp neighbor {neighbor_address} address-family ".format(
+        **config_data["neighbors"],
+    ) + _afi_cli(config_data["neighbors"]["address_family"]["afi"])
+
+
 def _tmplt_bgp_af_aggregate_address(config_data):
     afi = config_data["address_family"]["afi"] + "-unicast"
     command = "protocols bgp address-family ".format(**config_data)
@@ -67,7 +78,7 @@ def _tmplt_bgp_af_redistribute_delete(config_data):
 
 def _tmplt_bgp_af_neighbor_distribute_list(config_data):
     command = []
-    afi = config_data["neighbors"]["address_family"]["afi"] + "-unicast"
+    afi = _afi_cli(config_data["neighbors"]["address_family"]["afi"])
     cmd = "protocols bgp neighbor ".format(**config_data)
     cmd += "{neighbor_address} address-family ".format(**config_data["neighbors"])
     config_data = config_data["neighbors"]["address_family"]
@@ -80,7 +91,7 @@ def _tmplt_bgp_af_neighbor_distribute_list(config_data):
 
 def _tmplt_bgp_af_neighbor_route_map(config_data):
     command = []
-    afi = config_data["neighbors"]["address_family"]["afi"] + "-unicast"
+    afi = _afi_cli(config_data["neighbors"]["address_family"]["afi"])
     cmd = "protocols bgp neighbor ".format(**config_data)
     cmd += "{neighbor_address} address-family ".format(**config_data["neighbors"])
     config_data = config_data["neighbors"]["address_family"]
@@ -93,7 +104,7 @@ def _tmplt_bgp_af_neighbor_route_map(config_data):
 
 def _tmplt_bgp_af_neighbor_prefix_list(config_data):
     command = []
-    afi = config_data["neighbors"]["address_family"]["afi"] + "-unicast"
+    afi = _afi_cli(config_data["neighbors"]["address_family"]["afi"])
     cmd = "protocols bgp neighbor ".format(**config_data)
     cmd += "{neighbor_address} address-family ".format(**config_data["neighbors"])
     config_data = config_data["neighbors"]["address_family"]
@@ -106,7 +117,7 @@ def _tmplt_bgp_af_neighbor_prefix_list(config_data):
 
 def _tmplt_bgp_af_neighbor_filter_list(config_data):
     command = []
-    afi = config_data["neighbors"]["address_family"]["afi"] + "-unicast"
+    afi = _afi_cli(config_data["neighbors"]["address_family"]["afi"])
     cmd = "protocols bgp neighbor ".format(**config_data)
     cmd += "{neighbor_address} address-family ".format(**config_data["neighbors"])
     config_data = config_data["neighbors"]["address_family"]
@@ -119,7 +130,7 @@ def _tmplt_bgp_af_neighbor_filter_list(config_data):
 
 def _tmplt_bgp_af_neighbor_attribute(config_data):
     command = []
-    afi = config_data["neighbors"]["address_family"]["afi"] + "-unicast"
+    afi = _afi_cli(config_data["neighbors"]["address_family"]["afi"])
     cmd = "protocols bgp neighbor ".format(**config_data)
     cmd += "{neighbor_address} address-family ".format(**config_data["neighbors"])
     config_data = config_data["neighbors"]["address_family"]
@@ -132,7 +143,7 @@ def _tmplt_bgp_af_neighbor_attribute(config_data):
 
 
 def _tmplt_bgp_af_neighbor_delete(config_data):
-    afi = config_data["neighbors"]["address_family"]["afi"] + "-unicast"
+    afi = _afi_cli(config_data["neighbors"]["address_family"]["afi"])
     command = "protocols bgp ".format(**config_data)
     command += (
         "neighbor {neighbor_address} address-family ".format(**config_data["neighbors"]) + afi
@@ -156,15 +167,15 @@ def _tmplt_bgp_af_neighbor_delete(config_data):
         command += " nexthop-self"
     elif config_data.get("peer_group"):
         command += " peer-group"
-    elif config_data.get("remote_private_as"):
-        command += " remote-private-as"
+    elif config_data.get("remove_private_as"):
+        command += " remove-private-as"
     elif config_data.get("route_reflector_client"):
         command += " route-reflector-client"
     elif config_data.get("route_server_client"):
         command += " route-server-client"
     elif config_data.get("soft_reconfiguration"):
         command += " soft-reconfiguration"
-    elif config_data.get("unsuppress_map"):
+    elif config_data.get("unsupress_map"):
         command += " unsuppress-map"
     elif config_data.get("weight"):
         command += " weight"
@@ -180,7 +191,7 @@ def _tmplt_bgp_af_neighbor_delete(config_data):
 
 
 def _tmplt_bgp_af_neighbor(config_data):
-    afi = config_data["neighbors"]["address_family"]["afi"] + "-unicast"
+    afi = _afi_cli(config_data["neighbors"]["address_family"]["afi"])
     command = "protocols bgp ".format(**config_data)
     command += (
         "neighbor {neighbor_address} address-family ".format(**config_data["neighbors"]) + afi
@@ -195,9 +206,11 @@ def _tmplt_bgp_af_neighbor(config_data):
         if config_data["capability"].get("dynamic"):
             command += "dynamic"
         elif config_data["capability"].get("orf"):
-            command += " prefix-list {orf}".format(**config_data["capability"])
+            command += "orf prefix-list {orf}".format(**config_data["capability"])
     elif config_data.get("default_originate"):
-        command += " default-originate route-map {default_originate}".format(**config_data)
+        command += " default-originate"
+        if config_data["default_originate"] is not True:
+            command += " route-map {default_originate}".format(**config_data)
     elif config_data.get("maximum_prefix"):
         command += " maximum-prefix {maximum_prefix}".format(**config_data)
     elif config_data.get("nexthop_local"):
@@ -206,16 +219,16 @@ def _tmplt_bgp_af_neighbor(config_data):
         command += " nexthop-self"
     elif config_data.get("peer_group"):
         command += " peer-group {peer_group}".format(**config_data)
-    elif config_data.get("remote_private_as"):
-        command += " remote-private-as"
+    elif config_data.get("remove_private_as"):
+        command += " remove-private-as"
     elif config_data.get("route_reflector_client"):
         command += " route-reflector-client"
     elif config_data.get("route_server_client"):
         command += " route-server-client"
     elif config_data.get("soft_reconfiguration"):
         command += " soft-reconfiguration inbound"
-    elif config_data.get("unsuppress_map"):
-        command += " unsuppress-map {unsuppress_map}".format(**config_data)
+    elif config_data.get("unsupress_map"):
+        command += " unsuppress-map {unsupress_map}".format(**config_data)
     elif config_data.get("weight"):
         command += " weight {weight}".format(**config_data)
     return command
@@ -625,11 +638,11 @@ class Bgp_address_familyTemplate14(NetworkTemplate):
                 \s+neighbor
                 \s+(?P<address>\S+)
                 \s+address-family
-                \s+(?P<afi>\S+)-unicast
-                *$""",
+                \s+(?P<afi>ipv4-vpn|ipv6-vpn|ipv4|ipv6)(?:-unicast)?
+                \s*$""",
                 re.VERBOSE,
             ),
-            "setval": "protocols bgp neighbor {{ neighbors.neighbor_address }} address-family {{ neighbors.address_family.afi }}-unicast",
+            "setval": _tmplt_bgp_af_neighbor_afi,
             "compval": "neighbors",
             "result": {
                 "as_number": "{{ as_num }}",
@@ -655,7 +668,7 @@ class Bgp_address_familyTemplate14(NetworkTemplate):
                 \s+neighbor
                 \s+(?P<address>\S+)
                 \s+address-family
-                \s+(?P<afi>\S+)-unicast
+                \s+(?P<afi>ipv4-vpn|ipv6-vpn|ipv4|ipv6)(?:-unicast)?
                 \s+allowas-in
                 \s+number
                 \s+(?P<num>\S+)\s*$""",
@@ -689,7 +702,7 @@ class Bgp_address_familyTemplate14(NetworkTemplate):
                 \s+neighbor
                 \s+(?P<address>\S+)
                 \s+address-family
-                \s+(?P<afi>\S+)-unicast
+                \s+(?P<afi>ipv4-vpn|ipv6-vpn|ipv4|ipv6)(?:-unicast)?
                 \s+as-override
                 *$""",
                 re.VERBOSE,
@@ -722,7 +735,7 @@ class Bgp_address_familyTemplate14(NetworkTemplate):
                 \s+neighbor
                 \s+(?P<address>\S+)
                 \s+address-family
-                \s+(?P<afi>\S+)-unicast
+                \s+(?P<afi>ipv4-vpn|ipv6-vpn|ipv4|ipv6)(?:-unicast)?
                 \s+attribute-unchanged
                 \s+(?P<val>as-path)
                 *$""",
@@ -758,7 +771,7 @@ class Bgp_address_familyTemplate14(NetworkTemplate):
                 \s+neighbor
                 \s+(?P<address>\S+)
                 \s+address-family
-                \s+(?P<afi>\S+)-unicast
+                \s+(?P<afi>ipv4-vpn|ipv6-vpn|ipv4|ipv6)(?:-unicast)?
                 \s+attribute-unchanged
                 \s+(?P<val>med)
                 *$""",
@@ -794,7 +807,7 @@ class Bgp_address_familyTemplate14(NetworkTemplate):
                 \s+neighbor
                 \s+(?P<address>\S+)
                 \s+address-family
-                \s+(?P<afi>\S+)-unicast
+                \s+(?P<afi>ipv4-vpn|ipv6-vpn|ipv4|ipv6)(?:-unicast)?
                 \s+attribute-unchanged
                 \s+(?P<val>next-hop)
                 *$""",
@@ -830,7 +843,7 @@ class Bgp_address_familyTemplate14(NetworkTemplate):
                 \s+neighbor
                 \s+(?P<address>\S+)
                 \s+address-family
-                \s+(?P<afi>\S+)-unicast
+                \s+(?P<afi>ipv4-vpn|ipv6-vpn|ipv4|ipv6)(?:-unicast)?
                 \s+capability
                 \s+dynamic
                 *$""",
@@ -866,8 +879,9 @@ class Bgp_address_familyTemplate14(NetworkTemplate):
                 \s+neighbor
                 \s+(?P<address>\S+)
                 \s+address-family
-                \s+(?P<afi>\S+)-unicast
+                \s+(?P<afi>ipv4-vpn|ipv6-vpn|ipv4|ipv6)(?:-unicast)?
                 \s+capability
+                \s+orf
                 \s+prefix-list
                 \s+(?P<orf>\S+)\s*$""",
                 re.VERBOSE,
@@ -902,10 +916,9 @@ class Bgp_address_familyTemplate14(NetworkTemplate):
                 \s+neighbor
                 \s+(?P<address>\S+)
                 \s+address-family
-                \s+(?P<afi>\S+)-unicast
+                \s+(?P<afi>ipv4-vpn|ipv6-vpn|ipv4|ipv6)(?:-unicast)?
                 \s+default-originate
-                \s+route-map
-                \s+(?P<map>\S+)\s*$""",
+                (?:\s+route-map\s+(?P<map>\S+))?\s*$""",
                 re.VERBOSE,
             ),
             "setval": _tmplt_bgp_af_neighbor,
@@ -919,7 +932,7 @@ class Bgp_address_familyTemplate14(NetworkTemplate):
                         "address_family": {
                             "{{ afi }}": {
                                 "afi": "{{ afi }}",
-                                "default_originate": "{{ map }}",
+                                "default_originate": "{{ map | tojson if map is defined else True }}",
                             },
                         },
                     },
@@ -936,7 +949,7 @@ class Bgp_address_familyTemplate14(NetworkTemplate):
                 \s+neighbor
                 \s+(?P<address>\S+)
                 \s+address-family
-                \s+(?P<afi>\S+)-unicast
+                \s+(?P<afi>ipv4-vpn|ipv6-vpn|ipv4|ipv6)(?:-unicast)?
                 \s+distribute-list
                 \s+(?P<action>export|import)
                 \s+(?P<list>\d+)
@@ -976,7 +989,7 @@ class Bgp_address_familyTemplate14(NetworkTemplate):
                 \s+neighbor
                 \s+(?P<address>\S+)
                 \s+address-family
-                \s+(?P<afi>\S+)-unicast
+                \s+(?P<afi>ipv4-vpn|ipv6-vpn|ipv4|ipv6)(?:-unicast)?
                 \s+prefix-list
                 \s+(?P<action>export|import)
                 \s+(?P<list>\S+)\s*$""",
@@ -1015,7 +1028,7 @@ class Bgp_address_familyTemplate14(NetworkTemplate):
                 \s+neighbor
                 \s+(?P<address>\S+)
                 \s+address-family
-                \s+(?P<afi>\S+)-unicast
+                \s+(?P<afi>ipv4-vpn|ipv6-vpn|ipv4|ipv6)(?:-unicast)?
                 \s+filter-list
                 \s+(?P<action>export|import)
                 \s+(?P<list>\S+)\s*$""",
@@ -1054,7 +1067,7 @@ class Bgp_address_familyTemplate14(NetworkTemplate):
                 \s+neighbor
                 \s+(?P<address>\S+)
                 \s+address-family
-                \s+(?P<afi>\S+)-unicast
+                \s+(?P<afi>ipv4-vpn|ipv6-vpn|ipv4|ipv6)(?:-unicast)?
                 \s+maximum-prefix
                 \s+(?P<num>\S+)\s*$""",
                 re.VERBOSE,
@@ -1087,7 +1100,7 @@ class Bgp_address_familyTemplate14(NetworkTemplate):
                 \s+neighbor
                 \s+(?P<address>\S+)
                 \s+address-family
-                \s+(?P<afi>\S+)-unicast
+                \s+(?P<afi>ipv4-vpn|ipv6-vpn|ipv4|ipv6)(?:-unicast)?
                 \s+nexthop-local
                 *$""",
                 re.VERBOSE,
@@ -1120,7 +1133,7 @@ class Bgp_address_familyTemplate14(NetworkTemplate):
                 \s+neighbor
                 \s+(?P<address>\S+)
                 \s+address-family
-                \s+(?P<afi>\S+)-unicast
+                \s+(?P<afi>ipv4-vpn|ipv6-vpn|ipv4|ipv6)(?:-unicast)?
                 \s+nexthop-self
                 *$""",
                 re.VERBOSE,
@@ -1153,7 +1166,7 @@ class Bgp_address_familyTemplate14(NetworkTemplate):
                 \s+neighbor
                 \s+(?P<address>\S+)
                 \s+address-family
-                \s+(?P<afi>\S+)-unicast
+                \s+(?P<afi>ipv4-vpn|ipv6-vpn|ipv4|ipv6)(?:-unicast)?
                 \s+peer-group
                 \s+(?P<name>\S+)\s*$""",
                 re.VERBOSE,
@@ -1186,7 +1199,7 @@ class Bgp_address_familyTemplate14(NetworkTemplate):
                 \s+neighbor
                 \s+(?P<address>\S+)
                 \s+address-family
-                \s+(?P<afi>\S+)-unicast
+                \s+(?P<afi>ipv4-vpn|ipv6-vpn|ipv4|ipv6)(?:-unicast)?
                 \s+remove-private-as
                 *$""",
                 re.VERBOSE,
@@ -1219,7 +1232,7 @@ class Bgp_address_familyTemplate14(NetworkTemplate):
                 \s+neighbor
                 \s+(?P<address>\S+)
                 \s+address-family
-                \s+(?P<afi>\S+)-unicast
+                \s+(?P<afi>ipv4-vpn|ipv6-vpn|ipv4|ipv6)(?:-unicast)?
                 \s+route-map
                 \s+(?P<action>export|import)
                 \s+(?P<map>\S+)\s*$""",
@@ -1258,7 +1271,7 @@ class Bgp_address_familyTemplate14(NetworkTemplate):
                 \s+neighbor
                 \s+(?P<address>\S+)
                 \s+address-family
-                \s+(?P<afi>\S+)-unicast
+                \s+(?P<afi>ipv4-vpn|ipv6-vpn|ipv4|ipv6)(?:-unicast)?
                 \s+route-reflector-client
                 *$""",
                 re.VERBOSE,
@@ -1291,7 +1304,7 @@ class Bgp_address_familyTemplate14(NetworkTemplate):
                 \s+neighbor
                 \s+(?P<address>\S+)
                 \s+address-family
-                \s+(?P<afi>\S+)-unicast
+                \s+(?P<afi>ipv4-vpn|ipv6-vpn|ipv4|ipv6)(?:-unicast)?
                 \s+route-server-client
                 *$""",
                 re.VERBOSE,
@@ -1324,7 +1337,7 @@ class Bgp_address_familyTemplate14(NetworkTemplate):
                 \s+neighbor
                 \s+(?P<address>\S+)
                 \s+address-family
-                \s+(?P<afi>\S+)-unicast
+                \s+(?P<afi>ipv4-vpn|ipv6-vpn|ipv4|ipv6)(?:-unicast)?
                 \s+soft-reconfiguration
                 \s+inbound
                 *$""",
@@ -1358,14 +1371,14 @@ class Bgp_address_familyTemplate14(NetworkTemplate):
                 \s+neighbor
                 \s+(?P<address>\S+)
                 \s+address-family
-                \s+(?P<afi>\S+)-unicast
+                \s+(?P<afi>ipv4-vpn|ipv6-vpn|ipv4|ipv6)(?:-unicast)?
                 \s+unsuppress-map
                 \s+(?P<map>\S+)\s*$""",
                 re.VERBOSE,
             ),
             "setval": _tmplt_bgp_af_neighbor,
             "remval": _tmplt_bgp_af_neighbor_delete,
-            "compval": "neighbors.address_family.unsuppress_map",
+            "compval": "neighbors.address_family.unsupress_map",
             "result": {
                 "as_number": "{{ as_num }}",
                 "neighbors": {
@@ -1374,7 +1387,7 @@ class Bgp_address_familyTemplate14(NetworkTemplate):
                         "address_family": {
                             "{{ afi }}": {
                                 "afi": "{{ afi }}",
-                                "unsuppress_map": "{{ map }}",
+                                "unsupress_map": "{{ map }}",
                             },
                         },
                     },
@@ -1391,7 +1404,7 @@ class Bgp_address_familyTemplate14(NetworkTemplate):
                 \s+neighbor
                 \s+(?P<address>\S+)
                 \s+address-family
-                \s+(?P<afi>\S+)-unicast
+                \s+(?P<afi>ipv4-vpn|ipv6-vpn|ipv4|ipv6)(?:-unicast)?
                 \s+weight
                 \s+(?P<num>\S+)\s*$""",
                 re.VERBOSE,

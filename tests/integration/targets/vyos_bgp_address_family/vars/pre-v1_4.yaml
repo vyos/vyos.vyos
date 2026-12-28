@@ -45,7 +45,7 @@ merged:
 
 replaced:
   commands:
-    - delete protocols bgp 65536 neighbor 203.0.113.5 address-family ipv6-unicast attribute-unchanged
+    - delete protocols bgp 65536 neighbor 203.0.113.5 address-family ipv6-unicast attribute-unchanged next-hop
     - delete protocols bgp 65536 address-family ipv6 aggregate-address
     - delete protocols bgp 65536 address-family ipv6 network
     - delete protocols bgp 65536 address-family ipv6-unicast redistribute ripng
@@ -57,7 +57,7 @@ replaced:
 
 overridden:
   commands:
-    - delete protocols bgp 65536 neighbor 203.0.113.5 address-family ipv6-unicast attribute-unchanged
+    - delete protocols bgp 65536 neighbor 203.0.113.5 address-family ipv6-unicast attribute-unchanged next-hop
     - delete protocols bgp 65536 neighbor 192.0.2.25 address-family
     - delete protocols bgp 65536 address-family ipv6-unicast redistribute ripng
     - delete protocols bgp 65536 address-family ipv6 aggregate-address
