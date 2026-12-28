@@ -93,6 +93,17 @@ class Vrf(ResourceModule):
 
         return self.result
 
+    def _validate_descriptions(self, want):
+        """A description is rendered between single quotes, and VyOS does not accept
+        a single quote in a value, so such a description cannot be applied.
+        """
+        for instance in want.get("instances") or []:
+            if "'" in (instance.get("description") or ""):
+                self._module.fail_json(
+                    msg="vrf {0}: descriptions containing a single quote cannot be rendered, "
+                    "and VyOS does not accept the character in values".format(instance.get("name")),
+                )
+
     def generate_commands(self):
         """Generate configuration commands to send based on
         want, have and desired state.
@@ -102,6 +113,16 @@ class Vrf(ResourceModule):
         wantd = deepcopy(self.want)
         haved = deepcopy(self.have)
 
+        if self.state in ("merged", "replaced", "overridden", "rendered"):
+            self._validate_descriptions(wantd)
+
+        # bind_to_all: omitted keeps the device's setting with merged, and removes it with
+        # replaced and overridden; false only deletes a bind-to-all that the device has.
+        if self.state in ("merged", "replaced", "overridden", "rendered"):
+            if self.state in ("replaced", "overridden"):
+                wantd.setdefault("bind_to_all", False)
+            if wantd.get("bind_to_all") is False and not haved.get("bind_to_all"):
+                wantd.pop("bind_to_all")
         # if state is merged, merge want onto have and then compare
         if self.state in ["merged", "replaced"]:
 
