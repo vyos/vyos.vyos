@@ -76,17 +76,37 @@ options:
         description:  SNMP trap source address
         type: str
       trap_target:
-        description: Address of trap target
+        description:
+          - Configures one SNMPv2c trap target.
+          - Deprecated since 7.0.0, use I(trap_targets), which allows more than one trap target.
+            This option will be removed in version 8.0.0. Mutually exclusive with I(trap_targets).
         type: dict
         suboptions:
           address:
-            description: Address of trap target
+            description: Specifies the address of the trap target.
             type: str
           community:
-            description: Community used when sending trap information
+            description: Specifies the community used when sending trap information.
             type: str
           port:
-            description: Destination port used for trap notification
+            description: Specifies the destination port used for trap notification.
+            type: int
+      trap_targets:
+        description:
+          - Configures the SNMPv2c trap targets.
+          - Mutually exclusive with I(trap_target).
+        type: list
+        elements: dict
+        suboptions:
+          address:
+            description: Specifies the address of the trap target.
+            type: str
+            required: true
+          community:
+            description: Specifies the community used when sending trap information.
+            type: str
+          port:
+            description: Specifies the destination port used for trap notification.
             type: int
       snmp_v3:
         description: Simple Network Management Protocol (SNMP) v3
@@ -161,6 +181,9 @@ options:
                 description: Specifies the type of notification between inform and trap
                 type: str
                 choices: ['inform', 'trap']
+              user:
+                description: Defines the username of the SNMPv3 user for this trap target.
+                type: str
           users:
             description: Defines username for authentication
             type: list
@@ -219,10 +242,14 @@ options:
                 description: Specify oid
                 type: str
               exclude:
-                description: Exclude is optional argument.
+                description:
+                  - Exclude is optional argument.
+                  - Requires I(oid).
                 type: str
               mask:
-                description: Defines a bit-mask that is indicating which subidentifiers of the associated subtree OID should be regarded as significant.
+                description:
+                  - Defines a bit-mask that is indicating which subidentifiers of the associated subtree OID should be regarded as significant.
+                  - Requires I(oid).
                 type: str
   running_config:
     description:
@@ -1015,9 +1042,11 @@ EXAMPLES = """
 #                 }
 #             ]
 #         },
-#         "trap_target": {
-#             "address": "203.0.113.10"
-#         }
+#         "trap_targets": [
+#             {
+#                 "address": "203.0.113.10"
+#             }
+#         ]
 #     }
 #
 """
