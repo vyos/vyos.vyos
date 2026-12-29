@@ -57,6 +57,9 @@ from ansible_collections.ansible.netcommon.plugins.module_utils.network.common.c
 from ansible_collections.ansible.netcommon.plugins.module_utils.network.common.utils import to_list
 
 from ansible_collections.vyos.vyos.plugins.cliconf_utils.vyosconf import VyosConf
+from ansible_collections.vyos.vyos.plugins.module_utils.network.vyos.utils.utils import (
+    config_words,
+)
 
 
 class Cliconf(CliconfBase):
@@ -336,31 +339,50 @@ class Cliconf(CliconfBase):
                     )
             return diff
 
-        running_commands = [str(c).replace("'", "") for c in running.splitlines()]
+        # running config quotes values with single quotes, candidates may use either
+        # The configuration as it stands after the candidate lines seen so far, so a line is
+        # compared with what the earlier lines leave, not only with the running configuration.
+        # state: joined words -> words of every value that may be set, matched by deletes.
+        # current: the keys known to be set, matched by sets. siblings: those by parent path.
+        state, current, siblings = {}, set(), {}
+
+        def add(words):
+            # joined, so an unquoted value with spaces (from the brace format) still matches
+            key = " ".join(words)
+            state[key] = words
+            current.add(key)
+            siblings.setdefault(words[:-1], set()).add(key)
+
+        for c in running.splitlines():
+            add(config_words(str(c)))
+        have_running = bool(state)
 
         updates = list()
-        visited = set()
 
         for line in candidate_commands:
-            item = str(line).replace("'", "")
+            words = config_words(str(line))
 
-            if not item.startswith("set") and not item.startswith("delete"):
+            # the verb must be written literally, as format_commands expects
+            if not words or words[0] not in ("set", "delete") or line.split()[0] != words[0]:
                 raise ValueError("line must start with either `set` or `delete`")
 
-            elif item.startswith("set") and item not in running_commands:
-                updates.append(line)
-
-            elif item.startswith("delete"):
-
-                if not running_commands:
+            elif words[0] == "set":
+                if " ".join(words) not in current:
                     updates.append(line)
-                else:
-                    item = re.sub(r"delete", "set", item)
+                    # a set replaces a single-valued leaf but adds to a multi-valued one, and
+                    # the two look alike here: keep later sets and deletes of its siblings
+                    current.difference_update(siblings.pop(words[:-1], ()))
+                    add(words)
 
-                    for entry in running_commands:
-                        if re.match(rf"^{re.escape(item)}\b", entry) and line not in visited:
-                            updates.append(line)
-                            visited.add(line)
+            else:
+                # match whole words, so a quoted value 'foo-' does not match 'foo- bar'
+                words = ("set",) + words[1:]
+                removed = [key for key, entry in state.items() if entry[: len(words)] == words]
+                if removed or not have_running:
+                    updates.append(line)
+                    for key in removed:
+                        siblings.get(state.pop(key)[:-1], set()).discard(key)
+                        current.discard(key)
 
         diff["config_diff"] = list(updates)
         return diff

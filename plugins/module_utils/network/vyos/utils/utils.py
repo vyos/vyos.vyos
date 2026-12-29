@@ -8,6 +8,8 @@ from __future__ import absolute_import, division, print_function
 
 
 __metaclass__ = type
+import re
+
 from ansible.module_utils.basic import missing_required_lib
 
 
@@ -346,3 +348,69 @@ def combine(a, b, recursive=False, list_merge="replace"):
             result[k] = v
 
     return result
+
+
+# a backtick, or a $ followed by a name, a special parameter or an opening bracket
+_EXPANSION = re.compile(r"`|\$[A-Za-z0-9_{(\[*@#?$!-]")
+
+
+def config_words(line):
+    """Split a config line into words the way the configuration shell does.
+
+    Single quotes keep backslashes literal; double quotes unescape only \\", \\\\, \\$ and \\`;
+    an unquoted backslash escapes the next character. Spans with no whitespace between
+    them form one word, so 'foo'bar is foobar. An unmatched quote is kept as text.
+    Outside single quotes, an unescaped ` or a $ that starts an expansion is prefixed with
+    NUL: the shell expands it, so the word must not match the same literal text in the
+    running configuration. Any other $ is plain text.
+    """
+    words = []
+    word = None
+    # after an unmatched quote, later quotes of that kind are text too, so the scan stays one pass
+    no_single = no_double = False
+    i, n = 0, len(line)
+    while i < n:
+        c = line[i]
+        # only the shell's separators; other Unicode whitespace stays inside the word
+        if c in " \t\n":
+            if word is not None:
+                words.append(word)
+                word = None
+            i += 1
+            continue
+        if word is None:
+            word = ""
+        if c == "'" and not no_single:
+            start = i + 1
+            close = line.find("'", start)
+            if close != -1:
+                word += line[start:close]
+                i = close + 1
+                continue
+            no_single = True
+        elif c == '"' and not no_double:
+            j, span = i + 1, []
+            while j < n and line[j] != '"':
+                if line[j] == "\\" and j + 1 < n:
+                    nxt = line[j + 1]
+                    span.append(nxt if nxt in '"\\$`' else "\\" + nxt)
+                    j += 2
+                else:
+                    span.append("\0" + line[j] if _EXPANSION.match(line, j) else line[j])
+                    j += 1
+            if j < n:
+                word += "".join(span)
+                i = j + 1
+                continue
+            no_double = True
+        elif c == "\\" and i + 1 < n:
+            word += line[i + 1]
+            i += 2
+            continue
+        # unquoted, $'...' and $"..." are quoting forms of their own
+        expands = _EXPANSION.match(line, i) or line.startswith(("$'", '$"'), i)
+        word += "\0" + c if expands else c
+        i += 1
+    if word is not None:
+        words.append(word)
+    return tuple(words)

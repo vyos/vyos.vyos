@@ -1,0 +1,6 @@
+---
+bugfixes:
+  - vyos_config - with ``match=line``, strip double quotes as well as single quotes when comparing candidate and running lines, so a value written in double quotes is idempotent (https://vyos.dev/T9644).
+  - vyos_config - with ``match=line``, match ``delete`` lines against the running config on whole words only. Previously ``delete ... address 10.0.0.1`` matched the running ``address '10.0.0.1/24'`` and sent a delete for a node that does not exist, failing the commit (https://vyos.dev/T9644).
+  - vyos_config - with ``match=line``, compare each line with the configuration that the earlier candidate lines leave, so a ``set`` after a ``delete`` of the same value (or the reverse) is no longer dropped, and apply ``allow_password_change`` before the diff so a filtered ``delete`` cannot hide a later permitted one (https://vyos.dev/T9644).
+  - vyos_config - apply ``allow_password_change`` to the words the configuration shell sees, so quotes, backslashes or extra spaces in a password command no longer bypass the filter (https://vyos.dev/T9644).
