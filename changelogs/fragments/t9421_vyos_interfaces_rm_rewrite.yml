@@ -14,6 +14,9 @@ bugfixes:
     VXLAN configuration no longer fails with "is not a valid interface type", and changes to a
     VXLAN interface render the right commands. The shared interface type helper used by other
     modules now recognises VXLAN interfaces as well.
+  - vyos_interfaces - enabled false on an interface that is not on the device yet, such as a new
+    tunnel or VTI interface, and in state rendered, now renders disable; before, the interface was
+    created enabled.
 trivial:
   - vyos_interfaces - rewritten on the resource module template framework (rm_template); options,
     output and behaviour are unchanged apart from the fixes above.

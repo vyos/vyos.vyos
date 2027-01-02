@@ -52,7 +52,7 @@ class InterfacesTemplate(NetworkTemplate):
             ),
             "setval": "interfaces {{ type }} {{ name }} description '{{ description }}'",
             "remval": "interfaces {{ type }} {{ name }} description",
-            "result": {"{{ name }}": {"name": "{{ name }}", "description": "{{ q if q is defined else u }}"}},
+            "result": {"{{ name }}": {"name": "{{ name }}", "description": "{{ (q if q is defined else u) | tojson }}"}},
         },
         # set interfaces <type> <name> mtu <value>
         {
@@ -124,7 +124,7 @@ class InterfacesTemplate(NetworkTemplate):
             ),
             "setval": "interfaces {{ type }} {{ name }} vrf '{{ vrf }}'",
             "remval": "interfaces {{ type }} {{ name }} vrf",
-            "result": {"{{ name }}": {"name": "{{ name }}", "vrf": "{{ q if q is defined else u }}"}},
+            "result": {"{{ name }}": {"name": "{{ name }}", "vrf": "{{ (q if q is defined else u) | tojson }}"}},
         },
         {
             "name": "disable",
@@ -163,7 +163,7 @@ class InterfacesTemplate(NetworkTemplate):
             "result": {
                 "{{ name }}": {
                     "name": "{{ name }}",
-                    "vifs": {"{{ vlan }}": {"vlan_id": "{{ vlan }}", "description": "{{ q if q is defined else u }}"}},
+                    "vifs": {"{{ vlan }}": {"vlan_id": "{{ vlan }}", "description": "{{ (q if q is defined else u) | tojson }}"}},
                 },
             },
         },
@@ -215,7 +215,7 @@ class InterfacesTemplate(NetworkTemplate):
             "result": {
                 "{{ name }}": {
                     "name": "{{ name }}",
-                    "vifs": {"{{ vlan }}": {"vlan_id": "{{ vlan }}", "vrf": "{{ q if q is defined else u }}"}},
+                    "vifs": {"{{ vlan }}": {"vlan_id": "{{ vlan }}", "vrf": "{{ (q if q is defined else u) | tojson }}"}},
                 },
             },
         },

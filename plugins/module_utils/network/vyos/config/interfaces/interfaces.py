@@ -112,7 +112,11 @@ class Interfaces(ResourceModule):
             # reset the given interfaces, or all of them
             for name in wantd or haved:
                 if name in haved:
-                    self._compare(name, self._reset(name), haved[name])
+                    reset = self._reset(name)
+                    # enabled: false in the request leaves the enabled state as it is
+                    if wantd.get(name, {}).get("enabled") is False:
+                        reset["enabled"] = haved[name].get("enabled", True)
+                    self._compare(name, reset, haved[name])
             return
 
         if self.state == "overridden":
@@ -121,8 +125,8 @@ class Interfaces(ResourceModule):
                     self._compare(name, self._reset(name), have)
 
         for name, want in wantd.items():
-            # an interface not on the device yet keeps its wanted enabled state
-            have = haved.get(name, {"name": name, "enabled": want.get("enabled", True)})
+            # an interface not on the device yet is enabled, as VyOS creates it
+            have = haved.get(name, {"name": name, "enabled": True})
             if self.state in ("merged", "rendered"):
                 want = dict_merge(have, want)
             self._compare(name, want, have)

@@ -160,6 +160,7 @@ rendered:
     - set interfaces ethernet eth1 vrf 'pink'
     - set interfaces ethernet eth2 description 'Configured by Ansible - Interface 2 (ADMIN DOWN)'
     - set interfaces ethernet eth2 mtu '1406'
+    - set interfaces ethernet eth2 disable
 
 deleted:
   commands:

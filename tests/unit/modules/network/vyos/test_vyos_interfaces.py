@@ -805,7 +805,7 @@ class TestVyosInterfacesModule(TestVyosModule):
                             encapsulation="gre",
                             source_interface="eth0",
                             remote="198.51.100.1",
-                            parameters=dict(ip=dict(ttl=0, tos="inherit")),
+                            parameters=dict(ip=dict(ttl=0, tos="8")),
                         ),
                     ),
                 ],
@@ -816,7 +816,7 @@ class TestVyosInterfacesModule(TestVyosModule):
             sorted(self.execute_module(changed=False)["rendered"]),
             [
                 "set interfaces tunnel tun1 encapsulation 'gre'",
-                "set interfaces tunnel tun1 parameters ip tos 'inherit'",
+                "set interfaces tunnel tun1 parameters ip tos '8'",
                 "set interfaces tunnel tun1 parameters ip ttl '0'",
                 "set interfaces tunnel tun1 remote '198.51.100.1'",
                 "set interfaces tunnel tun1 source-interface 'eth0'",
@@ -1008,3 +1008,72 @@ class TestVyosInterfacesModule(TestVyosModule):
             for i in self.execute_module(changed=False)["parsed"]
         }
         self.assertEqual(keys, {"tun0": 8, "tun1": 10, "tun2": 0})
+
+    def test_vyos_interfaces_parsed_literal_strings(self):
+        # descriptions and VRF names are kept as text, even when they look like Python literals
+        set_module_args(
+            dict(
+                running_config=load_fixture("vyos_interfaces_literal_strings_config.cfg"),
+                state="parsed",
+            ),
+        )
+        parsed = {i["name"]: i for i in self.execute_module(changed=False)["parsed"]}
+        self.assertEqual(parsed["eth1"]["description"], "None")
+        self.assertEqual(parsed["eth1"]["vrf"], "None")
+        self.assertEqual(parsed["eth2"]["description"], '"WAN uplink"')
+        self.assertEqual(
+            parsed["eth2"]["vifs"],
+            [dict(vlan_id=10, description="True", vrf="None", enabled=True)],
+        )
+
+    def test_vyos_interfaces_rendered_new_interface_disabled(self):
+        set_module_args(
+            dict(
+                config=[dict(name="vti2", description="VTI - 2", enabled=False)],
+                state="rendered",
+            ),
+        )
+        self.assertEqual(
+            sorted(self.execute_module(changed=False)["rendered"]),
+            [
+                "set interfaces vti vti2 description 'VTI - 2'",
+                "set interfaces vti vti2 disable",
+            ],
+        )
+
+    def test_vyos_interfaces_deleted_keeps_disabled(self):
+        # eth3 is disabled on the device; enabled: false in the request keeps it disabled
+        set_module_args(dict(config=[dict(name="eth3", enabled=False)], state="deleted"))
+        self.execute_module(
+            changed=True,
+            commands=["delete interfaces ethernet eth3 description"],
+        )
+
+    def test_vyos_interfaces_deleted_enables(self):
+        # a name-only request resets eth3, including its disable flag
+        set_module_args(dict(config=[dict(name="eth3")], state="deleted"))
+        self.execute_module(
+            changed=True,
+            commands=[
+                "delete interfaces ethernet eth3 description",
+                "delete interfaces ethernet eth3 disable",
+            ],
+        )
+
+    def test_vyos_interfaces_after_empty_read(self):
+        # a read after the change that finds no interfaces must not return the previous ones
+        reads = [load_fixture("vyos_interfaces_config.cfg"), ""]
+
+        def read(*args, **kwargs):
+            return reads.pop(0) if reads else ""
+
+        def load_fixtures(commands=None, filename=None):
+            self.execute_show_command.side_effect = read
+
+        self.load_fixtures = load_fixtures
+        set_module_args(dict(config=[dict(name="eth1")], state="deleted"))
+        result = self.execute_module(
+            changed=True,
+            commands=["delete interfaces ethernet eth1 description"],
+        )
+        self.assertEqual(result["after"], [])

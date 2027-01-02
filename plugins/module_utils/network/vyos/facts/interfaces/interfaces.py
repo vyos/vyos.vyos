@@ -65,6 +65,8 @@ class InterfacesFacts(object):
             for cfg in params["config"]:
                 facts["interfaces"].append(utils.remove_empties(cfg))
 
+        # the facts object is reused for the read after the change
+        ansible_facts["ansible_network_resources"].pop("interfaces", None)
         ansible_facts["ansible_network_resources"].update(facts)
 
         return ansible_facts

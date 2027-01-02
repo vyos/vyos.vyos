@@ -256,6 +256,7 @@ Parameters
                         <div>VyOS requires <em>encapsulation</em> and a source, <em>source_address</em> or <em>source_interface</em>, for every tunnel. <code>gretap</code>, <code>ip6gretap</code> and <code>sit</code> accept only <em>source_address</em>.</div>
                         <div>VyOS requires <em>remote</em> for every encapsulation except <code>gre</code> (multipoint GRE, as used for DMVPN).</div>
                         <div>When <em>tunnel</em> is omitted or empty, the tunnel definition on the device is left as it is, in every state. When it lists options, states <code>replaced</code> and <code>overridden</code> remove the tunnel options it does not list.</div>
+                        <div>State <code>deleted</code> leaves the tunnel definition as it is, even when <em>tunnel</em> lists options.</div>
                 </td>
             </tr>
                                 <tr>
@@ -426,7 +427,7 @@ Parameters
                 <td>
                 </td>
                 <td>
-                        <div>Specifies the type of service, 0-99, or <code>inherit</code>.</div>
+                        <div>Specifies the type of service, 0-99. Omit it for the VyOS default, <code>inherit</code>.</div>
                 </td>
             </tr>
             <tr>

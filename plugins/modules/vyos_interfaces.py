@@ -191,6 +191,8 @@ options:
         - When I(tunnel) is omitted or empty, the tunnel definition on the device is left as it
           is, in every state. When it lists options, states C(replaced) and C(overridden) remove
           the tunnel options it does not list.
+        - State C(deleted) leaves the tunnel definition as it is, even when I(tunnel) lists
+          options.
         type: dict
         suboptions:
           encapsulation:
@@ -237,7 +239,8 @@ options:
                     type: int
                   tos:
                     description:
-                    - Specifies the type of service, 0-99, or C(inherit).
+                    - Specifies the type of service, 0-99. Omit it for the VyOS default,
+                      C(inherit).
                     type: str
                   no_pmtu_discovery:
                     description:
