@@ -107,6 +107,8 @@
     - include_tasks: _remove_config.yaml
 
 - block:
+    # source_address, not source_interface: on VyOS 1.5.1 nhrpd crashes on a multipoint GRE
+    # tunnel with source-interface, enable-multicast and a key, and every later FRR commit fails
     - name: Merge a multipoint GRE tunnel (DMVPN hub)
       register: result
       vyos.vyos.vyos_interfaces: &id_tun
@@ -115,7 +117,7 @@
             description: DMVPN hub
             tunnel:
               encapsulation: gre
-              source_interface: eth0
+              source_address: 192.0.2.1
               enable_multicast: true
               parameters:
                 ip:
@@ -134,7 +136,7 @@
         expected:
           - set interfaces tunnel tun0 description 'DMVPN hub'
           - set interfaces tunnel tun0 encapsulation 'gre'
-          - set interfaces tunnel tun0 source-interface 'eth0'
+          - set interfaces tunnel tun0 source-address '192.0.2.1'
           - set interfaces tunnel tun0 enable-multicast
           - set interfaces tunnel tun0 parameters ip key '1'
 
@@ -164,7 +166,7 @@
           - set interfaces tunnel tun0 description 'DMVPN hub (renamed)'
         tunnel:
           encapsulation: gre
-          source_interface: eth0
+          source_address: 192.0.2.1
           enable_multicast: true
           parameters:
             ip:
