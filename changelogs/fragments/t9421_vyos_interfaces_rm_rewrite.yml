@@ -17,6 +17,8 @@ bugfixes:
   - vyos_interfaces - enabled false on an interface that is not on the device yet, such as a new
     tunnel or VTI interface, and in state rendered, now renders disable; before, the interface was
     created enabled.
+  - vyos_interfaces - an interface or VIF that the device does not have is created even when the
+    task sets nothing else for it; before, a name-only entry rendered no command.
 trivial:
   - vyos_interfaces - rewritten on the resource module template framework (rm_template); options,
     output and behaviour are unchanged apart from the fixes above.
@@ -29,3 +31,5 @@ minor_changes:
   - vyos_interfaces - new options ip.adjust_mss and ipv6.adjust_mss, on interfaces and vifs, for TCP
     MSS clamping - a number of bytes (536-65535) or clamp-mss-to-pmtu (T9423). Not available on
     dummy and loopback interfaces (T9423).
+  - vyos_interfaces - config must list each interface, and each VLAN ID of an interface, once, and
+    every vif needs a vlan_id; duplicates and vifs without vlan_id are rejected with an error.

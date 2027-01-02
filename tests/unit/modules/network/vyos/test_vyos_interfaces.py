@@ -978,16 +978,6 @@ class TestVyosInterfacesModule(TestVyosModule):
             ],
         )
 
-    def test_vyos_interfaces_adjust_mss_out_of_range(self):
-        set_module_args(
-            dict(config=[dict(name="eth1", ip=dict(adjust_mss="100"))], state="merged"),
-        )
-        result = self.execute_module(failed=True)
-        self.assertEqual(
-            result["msg"],
-            "ip adjust_mss of eth1 must be clamp-mss-to-pmtu or 536-65535, got 100",
-        )
-
     def test_vyos_interfaces_adjust_mss_on_loopback(self):
         set_module_args(
             dict(config=[dict(name="lo", ip=dict(adjust_mss="1400"))], state="merged"),
@@ -1077,3 +1067,74 @@ class TestVyosInterfacesModule(TestVyosModule):
             commands=["delete interfaces ethernet eth1 description"],
         )
         self.assertEqual(result["after"], [])
+
+    def test_vyos_interfaces_merged_vif_without_vlan_id(self):
+        set_module_args(dict(config=[dict(name="eth1", vifs=[dict(vrf="green")])], state="merged"))
+        result = self.execute_module(failed=True)
+        self.assertIn("missing required arguments: vlan_id", result["msg"])
+
+    def test_vyos_interfaces_merged_duplicate_name(self):
+        set_module_args(
+            dict(
+                config=[dict(name="eth1", description="a"), dict(name="eth1", mtu=1400)],
+                state="merged",
+            ),
+        )
+        result = self.execute_module(failed=True)
+        self.assertEqual(result["msg"], "interface eth1 is listed more than once")
+
+    def test_vyos_interfaces_merged_duplicate_vlan_id(self):
+        set_module_args(
+            dict(
+                config=[
+                    dict(
+                        name="eth1",
+                        vifs=[dict(vlan_id=10, vrf="green"), dict(vlan_id=10, mtu=1400)],
+                    ),
+                ],
+                state="merged",
+            ),
+        )
+        result = self.execute_module(failed=True)
+        self.assertEqual(result["msg"], "vif 10 of interface eth1 is listed more than once")
+
+    def test_vyos_interfaces_merged_create_by_name(self):
+        set_module_args(
+            dict(
+                config=[dict(name="dum1"), dict(name="eth1", vifs=[dict(vlan_id=40)])],
+                state="merged",
+            ),
+        )
+        self.execute_module(
+            changed=True,
+            commands=["set interfaces dummy dum1", "set interfaces ethernet eth1 vif 40"],
+        )
+
+    def test_vyos_interfaces_merged_create_by_name_idempotent(self):
+        self.fixture_path = "vyos_interfaces_created_config.cfg"
+        set_module_args(
+            dict(
+                config=[dict(name="dum0"), dict(name="eth1", vifs=[dict(vlan_id=30)])],
+                state="merged",
+            ),
+        )
+        self.execute_module(changed=False, commands=[])
+
+    def test_vyos_interfaces_merged_non_bmp_description_idempotent(self):
+        # characters outside the BMP (an emoji) parse back unchanged, so a repeated merge changes nothing
+        self.fixture_path = "vyos_interfaces_non_bmp_config.cfg"
+        set_module_args(
+            dict(
+                config=[
+                    dict(
+                        name="eth1",
+                        description="uplink \U0001f600",
+                        vifs=[dict(vlan_id=10, description="caf\u00e9 \U0001f600")],
+                    ),
+                ],
+                state="merged",
+            ),
+        )
+        result = self.execute_module(changed=False, commands=[])
+        self.assertEqual(result["before"][0]["description"], "uplink \U0001f600")
+        self.assertEqual(result["before"][0]["vifs"][0]["description"], "caf\u00e9 \U0001f600")

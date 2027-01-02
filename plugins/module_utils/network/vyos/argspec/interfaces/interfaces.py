@@ -57,7 +57,7 @@ class InterfacesArgs(object):  # pylint: disable=R0903
                             "type": "bool",
                         },
                         "mtu": {"type": "int"},
-                        "vlan_id": {"type": "int"},
+                        "vlan_id": {"type": "int", "required": True},
                         "vrf": {"type": "str"},
                         "ip": {
                             "type": "dict",

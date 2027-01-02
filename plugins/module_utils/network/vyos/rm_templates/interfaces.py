@@ -52,7 +52,7 @@ class InterfacesTemplate(NetworkTemplate):
             ),
             "setval": "interfaces {{ type }} {{ name }} description '{{ description }}'",
             "remval": "interfaces {{ type }} {{ name }} description",
-            "result": {"{{ name }}": {"name": "{{ name }}", "description": "{{ (q if q is defined else u) | tojson }}"}},
+            "result": {"{{ name }}": {"name": "{{ name }}", "description": "{{ (q if q is defined else u) | pprint }}"}},
         },
         # set interfaces <type> <name> mtu <value>
         {
@@ -163,7 +163,7 @@ class InterfacesTemplate(NetworkTemplate):
             "result": {
                 "{{ name }}": {
                     "name": "{{ name }}",
-                    "vifs": {"{{ vlan }}": {"vlan_id": "{{ vlan }}", "description": "{{ (q if q is defined else u) | tojson }}"}},
+                    "vifs": {"{{ vlan }}": {"vlan_id": "{{ vlan }}", "description": "{{ (q if q is defined else u) | pprint }}"}},
                 },
             },
         },

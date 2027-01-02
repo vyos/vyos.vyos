@@ -62,6 +62,8 @@ options:
       name:
         description:
         - Full name of the interface, e.g. eth0, eth1, bond0, vti1, vxlan2.
+        - List each interface once. An interface the device does not have is created, even
+          without other options.
         type: str
         required: true
       description:
@@ -105,6 +107,9 @@ options:
         description:
         - Virtual sub-interfaces related configuration.
         - 802.1Q VLAN interfaces are represented as virtual sub-interfaces in VyOS.
+        - Only Ethernet, bonding and bridge interfaces have VIFs in VyOS.
+        - List each VLAN ID once. A VIF the device does not have is created, even without other
+          options.
         type: list
         elements: dict
         suboptions:
@@ -112,6 +117,7 @@ options:
             description:
             - Identifier for the virtual sub-interface.
             type: int
+            required: true
           description:
             description:
             - Virtual sub-interface description.

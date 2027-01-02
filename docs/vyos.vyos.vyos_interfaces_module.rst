@@ -212,6 +212,7 @@ Parameters
                 </td>
                 <td>
                         <div>Full name of the interface, e.g. eth0, eth1, bond0, vti1, vxlan2.</div>
+                        <div>List each interface once. An interface the device does not have is created, even without other options.</div>
                 </td>
             </tr>
             <tr>
@@ -520,6 +521,8 @@ Parameters
                 <td>
                         <div>Virtual sub-interfaces related configuration.</div>
                         <div>802.1Q VLAN interfaces are represented as virtual sub-interfaces in VyOS.</div>
+                        <div>Only Ethernet, bonding and bridge interfaces have VIFs in VyOS.</div>
+                        <div>List each VLAN ID once. A VIF the device does not have is created, even without other options.</div>
                 </td>
             </tr>
                                 <tr>
@@ -663,6 +666,7 @@ Parameters
                     <a class="ansibleOptionLink" href="#parameter-" title="Permalink to this option"></a>
                     <div style="font-size: small">
                         <span style="color: purple">integer</span>
+                         / <span style="color: red">required</span>
                     </div>
                 </td>
                 <td>

@@ -92,6 +92,7 @@ class Interfaces(ResourceModule):
                 msg="value of config parameter must not be empty for state {0}".format(self.state),
             )
 
+        self._validate_unique(self.want)
         wantd = self._list_to_dict(self.want)
         haved = self._list_to_dict(self.have)
 
@@ -129,7 +130,11 @@ class Interfaces(ResourceModule):
             have = haved.get(name, {"name": name, "enabled": True})
             if self.state in ("merged", "rendered"):
                 want = dict_merge(have, want)
+            count = len(self.commands)
             self._compare(name, want, have)
+            # an interface the device does not have yet is created, even with nothing else to set
+            if name not in haved and len(self.commands) == count:
+                self.addcmd({"name": name, "type": get_interface_type(name)}, "name", False)
 
     def _compare(self, name, want, have):
         """Compare one interface: its options, enabled, and its vifs."""
@@ -153,7 +158,9 @@ class Interfaces(ResourceModule):
         )
 
         for vlan_id, wvif in wvifs.items():
+            new = vlan_id not in hvifs
             hvif = hvifs.pop(vlan_id, {"vlan_id": vlan_id, "enabled": True})
+            count = len(self.commands)
             self.compare(
                 parsers=self.vif_parsers,
                 want=dict(base, vifs=wvif),
@@ -165,13 +172,15 @@ class Interfaces(ResourceModule):
                 wvif.get("enabled", True),
                 hvif.get("enabled", True),
             )
+            # a vif the device does not have yet is created, even with nothing else to set
+            if new and len(self.commands) == count:
+                self.addcmd(dict(base, vifs={"vlan_id": vlan_id}), "vifs", False)
         # vifs the configuration does not list are deleted as a whole
         for vlan_id in hvifs:
             self.addcmd(dict(base, vifs={"vlan_id": vlan_id}), "vifs", True)
 
     def _validate_adjust_mss(self, name, want):
-        """adjust_mss is clamp-mss-to-pmtu or a number of bytes, 536 to 65535;
-        dummy and loopback interfaces do not have it."""
+        """Dummy and loopback interfaces do not have adjust_mss; VyOS checks the value itself."""
         entries = [(name, want)] + [
             ("{0} vif {1}".format(name, vlan_id), vif) for vlan_id, vif in want["vifs"].items()
         ]
@@ -184,13 +193,26 @@ class Interfaces(ResourceModule):
                     self._module.fail_json(
                         msg="{0} adjust-mss is not supported on {1}".format(afi, label),
                     )
-                if value != "clamp-mss-to-pmtu" and not (
-                    value.isdigit() and 536 <= int(value) <= 65535
-                ):
+
+    def _validate_unique(self, entries):
+        """Each interface, and each VLAN ID of an interface, is listed once."""
+        names = set()
+        for entry in entries or []:
+            if entry["name"] in names:
+                self._module.fail_json(
+                    msg="interface {0} is listed more than once".format(entry["name"]),
+                )
+            names.add(entry["name"])
+            vlan_ids = set()
+            for vif in entry.get("vifs") or []:
+                if vif["vlan_id"] in vlan_ids:
                     self._module.fail_json(
-                        msg="{0} adjust_mss of {1} must be clamp-mss-to-pmtu or 536-65535, "
-                        "got {2}".format(afi, label, value),
+                        msg="vif {0} of interface {1} is listed more than once".format(
+                            vif["vlan_id"],
+                            entry["name"],
+                        ),
                     )
+                vlan_ids.add(vif["vlan_id"])
 
     def _compare_enabled(self, data, parser, want, have):
         """enabled is the inverse of the disable flag: false sets it, true deletes it."""
