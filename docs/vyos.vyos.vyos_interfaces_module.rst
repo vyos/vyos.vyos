@@ -123,7 +123,7 @@ Parameters
                 <td>
                 </td>
                 <td>
-                        <div>IPv4 options of the interface.</div>
+                        <div>Configures IPv4 options of the interface.</div>
                 </td>
             </tr>
                                 <tr>
@@ -140,7 +140,7 @@ Parameters
                 <td>
                 </td>
                 <td>
-                        <div>TCP maximum segment size clamping, in bytes (536-65535), or <code>clamp-mss-to-pmtu</code> to derive it from the path MTU.</div>
+                        <div>Sets TCP maximum segment size clamping, in bytes (536-65535), or <code>clamp-mss-to-pmtu</code> to derive it from the path MTU.</div>
                         <div>Not available on dummy and loopback interfaces.</div>
                 </td>
             </tr>
@@ -158,7 +158,7 @@ Parameters
                 <td>
                 </td>
                 <td>
-                        <div>IPv6 options of the interface.</div>
+                        <div>Configures IPv6 options of the interface.</div>
                 </td>
             </tr>
                                 <tr>
@@ -175,7 +175,7 @@ Parameters
                 <td>
                 </td>
                 <td>
-                        <div>TCP maximum segment size clamping, in bytes (536-65535), or <code>clamp-mss-to-pmtu</code> to derive it from the path MTU.</div>
+                        <div>Sets TCP maximum segment size clamping, in bytes (536-65535), or <code>clamp-mss-to-pmtu</code> to derive it from the path MTU.</div>
                         <div>Not available on dummy and loopback interfaces.</div>
                 </td>
             </tr>
@@ -252,9 +252,10 @@ Parameters
                 <td>
                 </td>
                 <td>
-                        <div>Tunnel options, for tunnel interfaces (<code>tunN</code>) only.</div>
-                        <div>VyOS requires <em>encapsulation</em>, <em>source_address</em> or <em>source_interface</em>, and <em>remote</em> for every encapsulation but <code>gre</code> (multipoint GRE, as used for DMVPN).</div>
-                        <div>When <em>tunnel</em> is omitted, the tunnel definition on the device is left as it is, in every state. When it is given, states <code>replaced</code> and <code>overridden</code> remove the tunnel options it does not list.</div>
+                        <div>Configures tunnel options, for tunnel interfaces (<code>tunN</code>) only.</div>
+                        <div>VyOS requires <em>encapsulation</em> and a source, <em>source_address</em> or <em>source_interface</em>, for every tunnel. <code>gretap</code>, <code>ip6gretap</code> and <code>sit</code> accept only <em>source_address</em>.</div>
+                        <div>VyOS requires <em>remote</em> for every encapsulation except <code>gre</code> (multipoint GRE, as used for DMVPN).</div>
+                        <div>When <em>tunnel</em> is omitted or empty, the tunnel definition on the device is left as it is, in every state. When it lists options, states <code>replaced</code> and <code>overridden</code> remove the tunnel options it does not list.</div>
                 </td>
             </tr>
                                 <tr>
@@ -275,7 +276,7 @@ Parameters
                         </ul>
                 </td>
                 <td>
-                        <div>Enable multicast operation over the tunnel.</div>
+                        <div>Enables multicast operation over the tunnel.</div>
                 </td>
             </tr>
             <tr>
@@ -304,7 +305,7 @@ Parameters
                         </ul>
                 </td>
                 <td>
-                        <div>Encapsulation of the tunnel.</div>
+                        <div>Specifies the encapsulation of the tunnel.</div>
                 </td>
             </tr>
             <tr>
@@ -321,7 +322,7 @@ Parameters
                 <td>
                 </td>
                 <td>
-                        <div>Tunnel parameters.</div>
+                        <div>Configures tunnel parameters.</div>
                 </td>
             </tr>
                                 <tr>
@@ -339,7 +340,7 @@ Parameters
                 <td>
                 </td>
                 <td>
-                        <div>IPv4 parameters of the tunnel.</div>
+                        <div>Configures IPv4 parameters of the tunnel.</div>
                 </td>
             </tr>
                                 <tr>
@@ -362,7 +363,7 @@ Parameters
                         </ul>
                 </td>
                 <td>
-                        <div>Ignore the DF bit; GRETAP tunnels only, with path MTU discovery disabled.</div>
+                        <div>Ignores the DF bit. Only for <code>gretap</code> tunnels, and requires <em>no_pmtu_discovery</em>.</div>
                 </td>
             </tr>
             <tr>
@@ -381,7 +382,8 @@ Parameters
                 <td>
                 </td>
                 <td>
-                        <div>Tunnel key; required for GRE tunnels that share a source address.</div>
+                        <div>Specifies the tunnel key.</div>
+                        <div>Required for <code>erspan</code> and <code>ip6erspan</code> tunnels, and for GRE tunnels that share a source address. Not accepted for <code>ipip</code> and <code>sit</code> tunnels.</div>
                 </td>
             </tr>
             <tr>
@@ -404,7 +406,8 @@ Parameters
                         </ul>
                 </td>
                 <td>
-                        <div>Disable path MTU discovery; requires <em>ttl</em> <code>0</code>.</div>
+                        <div>Disables path MTU discovery. Requires <em>ttl</em> <code>0</code>.</div>
+                        <div>Not available for <code>ip6gre</code>, <code>ipip6</code> and <code>ip6ip6</code> tunnels.</div>
                 </td>
             </tr>
             <tr>
@@ -423,7 +426,7 @@ Parameters
                 <td>
                 </td>
                 <td>
-                        <div>Type of service, 0-99, or <code>inherit</code>.</div>
+                        <div>Specifies the type of service, 0-99, or <code>inherit</code>.</div>
                 </td>
             </tr>
             <tr>
@@ -442,7 +445,7 @@ Parameters
                 <td>
                 </td>
                 <td>
-                        <div>Time to live, <code>0</code> to copy it from the original packet.</div>
+                        <div>Specifies the time to live. <code>0</code> copies it from the original packet.</div>
                 </td>
             </tr>
 
@@ -461,7 +464,7 @@ Parameters
                 <td>
                 </td>
                 <td>
-                        <div>Remote address of the tunnel; omitted for multipoint GRE.</div>
+                        <div>Specifies the remote address of the tunnel. Omit it for multipoint GRE.</div>
                 </td>
             </tr>
             <tr>
@@ -478,7 +481,7 @@ Parameters
                 <td>
                 </td>
                 <td>
-                        <div>Local address of the tunnel.</div>
+                        <div>Specifies the local address of the tunnel.</div>
                 </td>
             </tr>
             <tr>
@@ -495,7 +498,8 @@ Parameters
                 <td>
                 </td>
                 <td>
-                        <div>Interface whose address is the local address of the tunnel.</div>
+                        <div>Specifies the interface whose address is the local address of the tunnel.</div>
+                        <div>Not accepted for <code>gretap</code>, <code>ip6gretap</code> and <code>sit</code> tunnels.</div>
                 </td>
             </tr>
 
@@ -571,7 +575,7 @@ Parameters
                 <td>
                 </td>
                 <td>
-                        <div>IPv4 options of the virtual sub-interface.</div>
+                        <div>Configures IPv4 options of the virtual sub-interface.</div>
                 </td>
             </tr>
                                 <tr>
@@ -589,7 +593,7 @@ Parameters
                 <td>
                 </td>
                 <td>
-                        <div>TCP maximum segment size clamping, in bytes (536-65535), or <code>clamp-mss-to-pmtu</code> to derive it from the path MTU.</div>
+                        <div>Sets TCP maximum segment size clamping, in bytes (536-65535), or <code>clamp-mss-to-pmtu</code> to derive it from the path MTU.</div>
                         <div>Not available on dummy and loopback interfaces.</div>
                 </td>
             </tr>
@@ -608,7 +612,7 @@ Parameters
                 <td>
                 </td>
                 <td>
-                        <div>IPv6 options of the virtual sub-interface.</div>
+                        <div>Configures IPv6 options of the virtual sub-interface.</div>
                 </td>
             </tr>
                                 <tr>
@@ -626,7 +630,7 @@ Parameters
                 <td>
                 </td>
                 <td>
-                        <div>TCP maximum segment size clamping, in bytes (536-65535), or <code>clamp-mss-to-pmtu</code> to derive it from the path MTU.</div>
+                        <div>Sets TCP maximum segment size clamping, in bytes (536-65535), or <code>clamp-mss-to-pmtu</code> to derive it from the path MTU.</div>
                         <div>Not available on dummy and loopback interfaces.</div>
                 </td>
             </tr>
@@ -680,7 +684,7 @@ Parameters
                 <td>
                 </td>
                 <td>
-                        <div>VRF associated with the virtual sub-interface.</div>
+                        <div>Specifies the VRF associated with the virtual sub-interface.</div>
                 </td>
             </tr>
 
@@ -697,7 +701,7 @@ Parameters
                 <td>
                 </td>
                 <td>
-                        <div>VRF associated with the interface.</div>
+                        <div>Specifies the VRF associated with the interface.</div>
                 </td>
             </tr>
 
@@ -750,7 +754,7 @@ Notes
 -----
 
 .. note::
-   - Tested against VyOS 1.3.8, 1.4.2, the upcoming 1.5, and the rolling release of spring 2025
+   - Tested against VyOS 1.5 and the rolling release.
    - This module works with connection ``ansible.netcommon.network_cli``. See `the VyOS OS Platform Options <../network/user_guide/platform_vyos.html>`_.
 
 

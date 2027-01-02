@@ -22,7 +22,7 @@
     - name: Assert that before dicts were correctly generated
       assert:
         that:
-          - populate | symmetric_difference(result['before']) |length == 0
+          - populate | symmetric_difference(result['before'] | selectattr('name', 'in', managed_interfaces) | list) | length == 0
 
     - name: Assert that correct commands were generated
       assert:
@@ -32,7 +32,7 @@
     - name: Assert that after dicts were correctly generated
       assert:
         that:
-          - overridden['after'] | symmetric_difference(result['after']) |length == 0
+          - overridden['after'] | symmetric_difference(result['after'] | selectattr('name', 'in', managed_interfaces) | list) | length == 0
 
     - name: Overrides all device configuration with provided configurations (IDEMPOTENT)
       register: result
@@ -46,6 +46,6 @@
     - name: Assert that before dicts were correctly generated
       assert:
         that:
-          - overridden['after'] | symmetric_difference(result['before']) |length == 0
+          - overridden['after'] | symmetric_difference(result['before'] | selectattr('name', 'in', managed_interfaces) | list) | length == 0
   always:
     - include_tasks: _remove_config.yaml

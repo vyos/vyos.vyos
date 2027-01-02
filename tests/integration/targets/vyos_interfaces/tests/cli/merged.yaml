@@ -33,7 +33,7 @@
 
     - name: Assert that before dicts were correctly generated
       assert:
-        that: merged['before'] | symmetric_difference(result['before']) |length == 0
+        that: merged['before'] | symmetric_difference(result['before'] | selectattr('name', 'in', managed_interfaces) | list) | length == 0
 
     - name: Assert that correct set of commands were generated
       assert:
@@ -43,7 +43,14 @@
     - name: Assert that after dicts was correctly generated
       assert:
         that:
-          - merged['after'] | symmetric_difference(result['after']) |length == 0
+          - merged['after'] | symmetric_difference(result['after'] | selectattr('name', 'in', managed_interfaces) | list) | length == 0
+
+    - name: Assert that interfaces outside the test were left unchanged
+      assert:
+        that:
+          - >-
+            result['before'] | rejectattr('name', 'in', managed_interfaces) | list
+            == result['after'] | rejectattr('name', 'in', managed_interfaces) | list
 
     - name: Merge the provided configuration with the existing running configuration (IDEMPOTENT)
       register: result
@@ -57,7 +64,7 @@
     - name: Assert that before dicts were correctly generated
       assert:
         that:
-          - merged['after'] | symmetric_difference(result['before']) |length == 0
+          - merged['after'] | symmetric_difference(result['before'] | selectattr('name', 'in', managed_interfaces) | list) | length == 0
   always:
     - include_tasks: _remove_config.yaml
 

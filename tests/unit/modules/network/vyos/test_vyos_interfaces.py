@@ -607,7 +607,7 @@ class TestVyosInterfacesModule(TestVyosModule):
         # parsing a running_config string should surface vrf on eth2
         set_module_args(
             dict(
-                running_config="set interfaces ethernet eth2 vrf 'green'",
+                running_config=load_fixture("vyos_interfaces_vrf_config.cfg"),
                 state="parsed",
             ),
         )
@@ -640,8 +640,7 @@ class TestVyosInterfacesModule(TestVyosModule):
         # disable-link-detect is not disable: the interface stays enabled
         set_module_args(
             dict(
-                running_config="set interfaces ethernet eth0 disable-link-detect\n"
-                "set interfaces ethernet eth0 hw-id '00:50:56:00:00:01'",
+                running_config=load_fixture("vyos_interfaces_disable_prefixed_config.cfg"),
                 state="parsed",
             ),
         )
@@ -654,9 +653,7 @@ class TestVyosInterfacesModule(TestVyosModule):
         # vif 110's lines must not end up in vif 10
         set_module_args(
             dict(
-                running_config="set interfaces ethernet eth1 vif 10 description 'ten'\n"
-                "set interfaces ethernet eth1 vif 110 description 'one-ten'\n"
-                "set interfaces ethernet eth1 vif 110 mtu '1400'",
+                running_config=load_fixture("vyos_interfaces_vif_ids_config.cfg"),
                 state="parsed",
             ),
         )
@@ -678,8 +675,7 @@ class TestVyosInterfacesModule(TestVyosModule):
         # a description containing "vif" is an interface option, not a vif line
         set_module_args(
             dict(
-                running_config="set interfaces ethernet eth2 description 'vif uplink'\n"
-                "set interfaces ethernet eth2 mtu '1450'",
+                running_config=load_fixture("vyos_interfaces_vif_in_description_config.cfg"),
                 state="parsed",
             ),
         )
@@ -708,8 +704,7 @@ class TestVyosInterfacesModule(TestVyosModule):
         # a vif without options ends the line, and VyOS quotes its VLAN ID
         set_module_args(
             dict(
-                running_config="set interfaces ethernet eth1 vif '10'\n"
-                "set interfaces ethernet eth1 vif 20 description 'twenty'",
+                running_config=load_fixture("vyos_interfaces_quoted_vif_config.cfg"),
                 state="parsed",
             ),
         )
@@ -742,8 +737,7 @@ class TestVyosInterfacesModule(TestVyosModule):
     def test_vyos_interfaces_parsed_vif_vrf(self):
         set_module_args(
             dict(
-                running_config="set interfaces ethernet eth1 vif 200 vrf 'green'\n"
-                "set interfaces ethernet eth1 vif 200 description 'in green'",
+                running_config=load_fixture("vyos_interfaces_vif_vrf_config.cfg"),
                 state="parsed",
             ),
         )
@@ -781,11 +775,7 @@ class TestVyosInterfacesModule(TestVyosModule):
     def test_vyos_interfaces_parsed_tunnel(self):
         set_module_args(
             dict(
-                running_config="set interfaces tunnel tun0 encapsulation 'gre'\n"
-                "set interfaces tunnel tun0 source-address '192.0.2.1'\n"
-                "set interfaces tunnel tun0 enable-multicast\n"
-                "set interfaces tunnel tun0 parameters ip key '1'\n"
-                "set interfaces tunnel tun0 parameters ip no-pmtu-discovery",
+                running_config=load_fixture("vyos_interfaces_tunnel_config.cfg"),
                 state="parsed",
             ),
         )
@@ -915,9 +905,7 @@ class TestVyosInterfacesModule(TestVyosModule):
     def test_vyos_interfaces_parsed_adjust_mss(self):
         set_module_args(
             dict(
-                running_config="set interfaces ethernet eth1 ip adjust-mss '1436'\n"
-                "set interfaces ethernet eth1 ipv6 adjust-mss 'clamp-mss-to-pmtu'\n"
-                "set interfaces ethernet eth1 vif 10 ip adjust-mss 'clamp-mss-to-pmtu'",
+                running_config=load_fixture("vyos_interfaces_adjust_mss_config.cfg"),
                 state="parsed",
             ),
         )
@@ -1006,3 +994,17 @@ class TestVyosInterfacesModule(TestVyosModule):
         )
         result = self.execute_module(failed=True)
         self.assertEqual(result["msg"], "ip adjust-mss is not supported on lo")
+
+    def test_vyos_interfaces_parsed_tunnel_key_octal(self):
+        # VyOS passes the key to iproute2 as a C integer, so "010" is octal 8
+        set_module_args(
+            dict(
+                running_config=load_fixture("vyos_interfaces_tunnel_key_config.cfg"),
+                state="parsed",
+            ),
+        )
+        keys = {
+            i["name"]: i["tunnel"]["parameters"]["ip"]["key"]
+            for i in self.execute_module(changed=False)["parsed"]
+        }
+        self.assertEqual(keys, {"tun0": 8, "tun1": 10, "tun2": 0})

@@ -423,7 +423,19 @@ class InterfacesTemplate(NetworkTemplate):
             "setval": "interfaces {{ type }} {{ name }} parameters ip key '{{ tunnel.parameters.ip.key }}'",
             "remval": "interfaces {{ type }} {{ name }} parameters ip key",
             "compval": "tunnel.parameters.ip.key",
-            "result": {"{{ name }}": {"name": "{{ name }}", "tunnel": {"parameters": {"ip": {"key": "{{ key }}"}}}}},
+            # a leading zero makes the key octal, as VyOS passes it to iproute2 ("010" is 8)
+            "result": {
+                "{{ name }}": {
+                    "name": "{{ name }}",
+                    "tunnel": {
+                        "parameters": {
+                            "ip": {
+                                "key": "{{ key | int(base=8) if key | length > 1 and key[0] == '0' else key }}",
+                            },
+                        },
+                    },
+                },
+            },
         },
         {
             "name": "tunnel.parameters.ip.ttl",

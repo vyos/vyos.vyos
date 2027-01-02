@@ -209,3 +209,5 @@ round_trip:
       mtu: 1406
       enabled: false
       vrf: red
+
+managed_interfaces: [eth0, eth1, eth2]
