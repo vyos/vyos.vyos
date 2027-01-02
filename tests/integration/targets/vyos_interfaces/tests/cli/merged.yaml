@@ -33,7 +33,7 @@
 
     - name: Assert that before dicts were correctly generated
       assert:
-        that: merged['before'] | symmetric_difference(result['before']) |length == 0
+        that: merged['before'] | symmetric_difference(result['before'] | selectattr('name', 'in', managed_interfaces) | list) | length == 0
 
     - name: Assert that correct set of commands were generated
       assert:
@@ -43,7 +43,14 @@
     - name: Assert that after dicts was correctly generated
       assert:
         that:
-          - merged['after'] | symmetric_difference(result['after']) |length == 0
+          - merged['after'] | symmetric_difference(result['after'] | selectattr('name', 'in', managed_interfaces) | list) | length == 0
+
+    - name: Assert that interfaces outside the test were left unchanged
+      assert:
+        that:
+          - >-
+            result['before'] | rejectattr('name', 'in', managed_interfaces) | list
+            == result['after'] | rejectattr('name', 'in', managed_interfaces) | list
 
     - name: Merge the provided configuration with the existing running configuration (IDEMPOTENT)
       register: result
@@ -57,6 +64,160 @@
     - name: Assert that before dicts were correctly generated
       assert:
         that:
-          - merged['after'] | symmetric_difference(result['before']) |length == 0
+          - merged['after'] | symmetric_difference(result['before'] | selectattr('name', 'in', managed_interfaces) | list) | length == 0
+  always:
+    - include_tasks: _remove_config.yaml
+
+- include_tasks: _setup_vrfs.yaml
+
+- block:
+    - name: Merge a vif into a VRF
+      register: result
+      vyos.vyos.vyos_interfaces: &id_vifvrf
+        config:
+          - name: eth1
+            vifs:
+              - vlan_id: 200
+                description: VIF 200 in green
+                vrf: green
+        state: merged
+
+    - vyos.vyos.vyos_facts:
+        gather_network_resources: interfaces
+
+    - assert:
+        that:
+          - result.changed == true
+          - "'set interfaces ethernet eth1 vif 200 vrf \\'green\\'' in result.commands"
+          - result.after == ansible_facts['network_resources']['interfaces']
+          - (eth1.vifs | selectattr('vlan_id', 'equalto', 200) | first).vrf == 'green'
+      vars:
+        eth1: "{{ result.after | selectattr('name', 'equalto', 'eth1') | first }}"
+
+    - name: Merge a vif into a VRF (IDEMPOTENT)
+      register: result
+      vyos.vyos.vyos_interfaces: *id_vifvrf
+
+    - name: Assert that the previous task was idempotent
+      assert:
+        that:
+          - result['changed'] == false
+
+  always:
+    - include_tasks: _remove_config.yaml
+
+- block:
+    # source_address, not source_interface: on VyOS 1.5.1 nhrpd crashes on a multipoint GRE
+    # tunnel with source-interface, enable-multicast and a key, and every later FRR commit fails
+    - name: Merge a multipoint GRE tunnel (DMVPN hub)
+      register: result
+      vyos.vyos.vyos_interfaces: &id_tun
+        config:
+          - name: tun0
+            description: DMVPN hub
+            tunnel:
+              encapsulation: gre
+              source_address: 192.0.2.1
+              enable_multicast: true
+              parameters:
+                ip:
+                  key: 1
+        state: merged
+
+    - vyos.vyos.vyos_facts:
+        gather_network_resources: interfaces
+
+    - assert:
+        that:
+          - result.changed == true
+          - result.commands | sort == expected | sort
+          - result.after == ansible_facts['network_resources']['interfaces']
+      vars:
+        expected:
+          - set interfaces tunnel tun0 description 'DMVPN hub'
+          - set interfaces tunnel tun0 encapsulation 'gre'
+          - set interfaces tunnel tun0 source-address '192.0.2.1'
+          - set interfaces tunnel tun0 enable-multicast
+          - set interfaces tunnel tun0 parameters ip key '1'
+
+    - name: Merge a multipoint GRE tunnel (DMVPN hub) (IDEMPOTENT)
+      register: result
+      vyos.vyos.vyos_interfaces: *id_tun
+
+    - name: Assert that the previous task was idempotent
+      assert:
+        that:
+          - result['changed'] == false
+
+    - name: Replace the tunnel's description only, without tunnel options
+      register: result
+      vyos.vyos.vyos_interfaces:
+        config:
+          - name: tun0
+            description: DMVPN hub (renamed)
+        state: replaced
+
+    - assert:
+        that:
+          - result.commands == expected
+          - tun0.tunnel == tunnel
+      vars:
+        expected:
+          - set interfaces tunnel tun0 description 'DMVPN hub (renamed)'
+        tunnel:
+          encapsulation: gre
+          source_address: 192.0.2.1
+          enable_multicast: true
+          parameters:
+            ip:
+              key: 1
+        tun0: "{{ result.after | selectattr('name', 'equalto', 'tun0') | first }}"
+
+  always:
+    - include_tasks: _remove_config.yaml
+
+- block:
+    - name: Merge MSS clamping on a tunnel, an ethernet interface and a vif
+      register: result
+      vyos.vyos.vyos_interfaces: &id_mss
+        config:
+          - name: tun0
+            ip:
+              adjust_mss: 1360
+            tunnel:
+              encapsulation: gre
+              source_interface: eth0
+          - name: eth1
+            ip:
+              adjust_mss: 1436
+            vifs:
+              - vlan_id: 100
+                ipv6:
+                  adjust_mss: clamp-mss-to-pmtu
+        state: merged
+
+    - vyos.vyos.vyos_facts:
+        gather_network_resources: interfaces
+
+    - assert:
+        that:
+          - result.changed == true
+          - result.commands | intersect(expected) | length == expected | length
+          - result.after == ansible_facts['network_resources']['interfaces']
+      vars:
+        expected:
+          - set interfaces tunnel tun0 ip adjust-mss '1360'
+          - set interfaces ethernet eth1 ip adjust-mss '1436'
+          - set interfaces ethernet eth1 vif 100 ipv6 adjust-mss 'clamp-mss-to-pmtu'
+
+    - name: Merge MSS clamping on a tunnel, an ethernet interface and a vif (IDEMPOTENT)
+      register: result
+      vyos.vyos.vyos_interfaces: *id_mss
+
+    - name: Assert that the previous task was idempotent
+      assert:
+        that:
+          - result['changed'] == false
+
   always:
     - include_tasks: _remove_config.yaml
